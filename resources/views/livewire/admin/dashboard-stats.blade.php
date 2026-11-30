@@ -49,28 +49,6 @@
             </div>
         </div>
 
-        <!-- Stat Card 3: Total Merchants -->
-        <div class="relative overflow-visible">
-            @if ($pendingMerchantApplications > 0)
-                <a
-                    href="{{ route('admin.merchants.index', ['statusFilter' => 'pending']) }}"
-                    class="absolute -top-2 -right-2 z-10 flex h-8 w-8 hover:-translate-y-0.5 items-center justify-center shadow-md shadow-sky-500 cursor-pointer rounded-full bg-sky-500 px-2 text-[13px] font-bold leading-none text-white hover:bg-sky-600"
-                    title="{{ __(':count merchant application(s) pending approval', ['count' => $pendingMerchantApplications]) }}"
-                >
-                    {{ $pendingMerchantApplications > 99 ? '99+' : $pendingMerchantApplications }}
-                </a>
-            @endif
-            <div class="stat bg-white shadow border border-gray-300">
-                <div class="stat-figure text-info">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="inline-block w-6 h-6 lg:w-10 lg:h-10 stroke-current">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
-                    </svg>
-                </div>
-                <div class="stat-title font-semibold">{{ __('Merchants') }}</div>
-                <div class="stat-value text-info lg:text-3xl text-xl">{{ number_format($totalMerchants) }}</div>
-                <div class="stat-desc line-clamp-2">{{ __('Total Merchants') }}</div>
-            </div>
-        </div>
         <!-- Points -->
         <div class="stat bg-white shadow border border-gray-300">
             <div class="stat-figure text-warning">
@@ -81,6 +59,17 @@
             <div class="stat-title font-semibold">{{ __('Total Points') }}</div>
             <div class="stat-value text-warning lg:text-3xl text-xl">{{ number_format($totalPoints) }}</div>
             <div class="stat-desc">{{ __('Awarded') }}</div>
+        </div>
+        <!-- Total Redemption Points -->
+        <div class="stat bg-white shadow border border-gray-300">
+            <div class="stat-figure text-accent">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="inline-block w-6 h-6 lg:w-10 lg:h-10 stroke-current">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12V8H6a2 2 0 01-2-2c0-1.1.9-2 2-2h12v4m2 4v4h-4a2 2 0 010-4h4zm0 0v4a2 2 0 01-2 2H6a2 2 0 01-2-2V6"></path>
+                </svg>
+            </div>
+            <div class="stat-title font-semibold">{{ __('Total Redemption Points') }}</div>
+            <div class="stat-value text-accent lg:text-3xl text-xl">{{ number_format($totalRedemptionPoints) }}</div>
+            <div class="stat-desc">{{ __('Redeemed') }} <br> ({{ __('from Marketplace, vouchers ...') }})</div>
         </div>
     </div>
 </div>

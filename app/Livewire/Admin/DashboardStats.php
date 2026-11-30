@@ -7,6 +7,7 @@ use App\Models\Merchant;
 use App\Models\PointLog;
 use App\Models\User;
 use App\Models\Voucher;
+use App\Services\PointsService;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
@@ -22,6 +23,7 @@ class DashboardStats extends Component
         $totalMembers = User::where('user_type', 'member')->count();
         $totalMerchants = Merchant::count();
         $totalPoints = PointLog::sum('points');
+        $totalRedemptionPoints = $this->sumRedemptionPoints();
 
         $activeMembers30d = $this->countActiveMembers(30);
         $activeMembers90d = $this->countActiveMembers(90);
@@ -35,9 +37,29 @@ class DashboardStats extends Component
             'totalMembers' => $totalMembers,
             'totalMerchants' => $totalMerchants,
             'totalPoints' => $totalPoints,
+            'totalRedemptionPoints' => $totalRedemptionPoints,
             'activeMembers30d' => $activeMembers30d,
             'activeMembers90d' => $activeMembers90d,
         ]);
+    }
+
+    /**
+     * Net points spent on redemptions (admin voucher claims and marketplace redeems),
+     * after subtracting refunds/voids so reversed redemptions are not counted.
+     */
+    private function sumRedemptionPoints(): int
+    {
+        $net = (int) PointLog::query()
+            ->join('activity_types', 'activity_types.id', '=', 'point_logs.activity_type_id')
+            ->whereIn('activity_types.name', [
+                PointsService::ACTIVITY_ADMIN_VOUCHER_CLAIM,
+                PointsService::ACTIVITY_MARKETPLACE_REDEEM,
+                PointsService::ACTIVITY_MARKETPLACE_REFUND,
+                PointsService::ACTIVITY_ADMIN_VOUCHER_VOID,
+            ])
+            ->sum('point_logs.points');
+
+        return max(0, -$net);
     }
 
     /**
