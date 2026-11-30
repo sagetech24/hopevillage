@@ -53,6 +53,26 @@ class MembersIndexSortTest extends TestCase
         $this->assertSame([$low->id, $high->id], array_slice($ordered, 0, 2));
     }
 
+    public function test_rank_is_shown_and_sortable(): void
+    {
+        $this->actingAsAdmin();
+
+        $low = User::factory()->create(['user_type' => 'member', 'total_points' => 10]);
+        $high = User::factory()->create(['user_type' => 'member', 'total_points' => 90]);
+
+        $component = Livewire::test(Index::class)
+            ->call('sortByRank')
+            ->assertSet('pointsSort', 'rank_asc');
+
+        $members = $component->viewData('members');
+        $this->assertSame([$high->id, $low->id], $members->pluck('id')->take(2)->all());
+        $this->assertSame(1, (int) $members->first()->member_rank);
+        $this->assertSame(2, (int) $members[1]->member_rank);
+
+        $component->call('sortByRank')->assertSet('pointsSort', 'rank_desc');
+        $this->assertSame([$low->id, $high->id], $component->viewData('members')->pluck('id')->take(2)->all());
+    }
+
     public function test_date_column_sort_clears_points_sort(): void
     {
         $this->actingAsAdmin();

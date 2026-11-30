@@ -5,6 +5,7 @@ namespace App\Livewire\Members;
 use App\Actions\Fortify\PasswordValidationRules;
 use App\Models\User;
 use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Response;
@@ -45,7 +46,7 @@ class Index extends Component
 
     private const VALID_WORK_TYPES = ['all', 'empty', 'Migrant worker', 'Migrant domestic worker', 'Others'];
 
-    private const VALID_POINTS_SORTS = ['default', 'highest', 'lowest', 'top_20', 'top_50', 'active_30d', 'active_90d'];
+    private const VALID_POINTS_SORTS = ['default', 'highest', 'lowest', 'top_20', 'top_50', 'active_30d', 'active_90d', 'rank_asc', 'rank_desc'];
 
     private const VALID_DATE_SORTS = ['desc', 'asc'];
 
@@ -117,6 +118,12 @@ class Index extends Component
     {
         $this->pointsSort = 'default';
         $this->dateSort = $this->dateSort === 'desc' ? 'asc' : 'desc';
+        $this->resetPage();
+    }
+
+    public function sortByRank(): void
+    {
+        $this->pointsSort = $this->pointsSort === 'rank_asc' ? 'rank_desc' : 'rank_asc';
         $this->resetPage();
     }
 
@@ -287,6 +294,7 @@ class Index extends Component
                 'FIN',
                 'User Type',
                 'Type of Work',
+                'Rank',
                 'Points',
                 'Date Registered',
             ];
@@ -305,6 +313,7 @@ class Index extends Component
                     $member->fin ?? '',
                     $member->user_type === 'merchant_user' ? 'Merchant User' : 'Member',
                     $member->type_of_work ?? 'N/A',
+                    $member->member_rank ?? '',
                     $member->total_points ?? 0,
                     $member->created_at?->format('d M Y g:i A') ?? 'N/A',
                 ];
@@ -337,7 +346,23 @@ class Index extends Component
     private function buildMembersQuery(): Builder
     {
         $query = User::query()
+            ->select('users.*')
             ->where('user_type', $this->resolvedUserTypeFilter());
+
+        if ($this->resolvedUserTypeFilter() === 'member') {
+            // Same ordering as MemberRankingService: points DESC, created_at ASC, id ASC.
+            $query->selectSub(
+                DB::table('users as r')
+                    ->selectRaw('COUNT(*) + 1')
+                    ->where('r.user_type', 'member')
+                    ->whereNull('r.deleted_at')
+                    ->whereRaw('(COALESCE(r.total_points, 0) > COALESCE(users.total_points, 0)
+                        OR (COALESCE(r.total_points, 0) = COALESCE(users.total_points, 0)
+                            AND (r.created_at < users.created_at
+                                OR (r.created_at = users.created_at AND r.id < users.id))))'),
+                'member_rank'
+            );
+        }
 
         if ($this->search !== '') {
             $s = '%'.$this->search.'%';
@@ -358,7 +383,11 @@ class Index extends Component
             $query->where('type_of_work', $this->typeOfWorkFilter);
         }
 
-        if ($this->pointsSort === 'highest') {
+        if ($this->pointsSort === 'rank_asc') {
+            $query->orderByDesc('total_points')->orderBy('created_at')->orderBy('id');
+        } elseif ($this->pointsSort === 'rank_desc') {
+            $query->orderBy('total_points')->orderByDesc('created_at')->orderByDesc('id');
+        } elseif ($this->pointsSort === 'highest') {
             $query->orderByDesc('total_points');
         } elseif ($this->pointsSort === 'lowest') {
             $query->orderBy('total_points', 'asc');
