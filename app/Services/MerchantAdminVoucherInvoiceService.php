@@ -114,6 +114,11 @@ class MerchantAdminVoucherInvoiceService
             $voucher = $row['voucher'];
             $uen = $this->normalizeUen($uen);
 
+            // GST applies only to GST-member merchants; checked at generation time.
+            $isGstMember = (bool) $merchant->fresh()?->is_gst_member;
+            $gstRate = $isGstMember ? MerchantAdminVoucherInvoice::GST_RATE : 0;
+            $gstAmount = $isGstMember ? round($row['amount'] * $gstRate / 100, 2) : 0;
+
             $invoice = MerchantAdminVoucherInvoice::query()->create([
                 'invoice_number' => $number,
                 'uen' => $uen,
@@ -127,6 +132,8 @@ class MerchantAdminVoucherInvoiceService
                 'redeemed_count' => $row['redeemed_count'],
                 'cost_per_voucher' => $row['cost_per_voucher'],
                 'amount' => $row['amount'],
+                'gst_rate' => $gstRate,
+                'gst_amount' => $gstAmount,
                 'bank_account' => [
                     'bank_name' => $bankAccount['bank_name'],
                     'account_name' => $bankAccount['account_name'],

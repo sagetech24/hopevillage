@@ -143,10 +143,25 @@
             </tr>
         </tbody>
         <tfoot>
-            <tr>
-                <td colspan="3" class="num total">Total due</td>
-                <td class="num total">SGD {{ number_format((float) $invoice->amount, 2) }}</td>
-            </tr>
+            @if ($invoice->hasGst())
+                <tr>
+                    <td colspan="3" class="num semi-bold">Total</td>
+                    <td class="num semi-bold">SGD {{ number_format((float) $invoice->amount, 2) }}</td>
+                </tr>
+                <tr>
+                    <td colspan="3" class="num semi-bold">GST ({{ rtrim(rtrim(number_format((float) $invoice->gst_rate, 2), '0'), '.') }}%)</td>
+                    <td class="num semi-bold">SGD {{ number_format((float) $invoice->gst_amount, 2) }}</td>
+                </tr>
+                <tr>
+                    <td colspan="3" class="num total">Grand Total</td>
+                    <td class="num total">SGD {{ number_format($invoice->grandTotal(), 2) }}</td>
+                </tr>
+            @else
+                <tr>
+                    <td colspan="3" class="num total">Total due</td>
+                    <td class="num total">SGD {{ number_format((float) $invoice->amount, 2) }}</td>
+                </tr>
+            @endif
         </tfoot>
     </table>
 

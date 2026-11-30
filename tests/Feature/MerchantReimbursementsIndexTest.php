@@ -375,6 +375,77 @@ class MerchantReimbursementsIndexTest extends TestCase
         $this->assertSame(1, MerchantAdminVoucherInvoice::query()->count());
     }
 
+    public function test_invoice_for_gst_member_adds_nine_percent_gst_to_the_grand_total(): void
+    {
+        [$user, $merchant] = $this->actingMerchant();
+        $merchant->update(['is_gst_member' => true]);
+        $admin = User::factory()->create(['user_type' => 'admin']);
+        $voucher = $this->finishedVoucher($admin, $merchant, 'Billable Meal', 'AVOU-GST');
+        $this->redeem($voucher, $merchant, 2);
+
+        $this->actingAs($user);
+
+        Livewire::test(Index::class)
+            ->call('openInvoiceModal', $voucher->id)
+            ->set('bankName', 'DBS')
+            ->set('accountName', 'Kampong Grocer')
+            ->set('accountNumber', '123-456')
+            ->call('saveInvoice')
+            ->assertHasNoErrors();
+
+        $invoice = MerchantAdminVoucherInvoice::query()->firstOrFail();
+        $this->assertSame('20.00', $invoice->amount);
+        $this->assertSame('9.00', $invoice->gst_rate);
+        $this->assertSame('1.80', $invoice->gst_amount);
+        $this->assertTrue($invoice->hasGst());
+        $this->assertSame(21.8, $invoice->grandTotal());
+
+        $html = view('pdf.merchant-admin-voucher-invoice', [
+            'invoice' => $invoice->load(['merchant', 'generatedBy']),
+            'merchant' => $merchant,
+            'logoSrc' => null,
+        ])->render();
+
+        $this->assertStringContainsString('GST (9%)', $html);
+        $this->assertStringContainsString('SGD 1.80', $html);
+        $this->assertStringContainsString('Grand Total', $html);
+        $this->assertStringContainsString('SGD 21.80', $html);
+    }
+
+    public function test_invoice_for_non_gst_merchant_has_no_gst(): void
+    {
+        [$user, $merchant] = $this->actingMerchant();
+        $admin = User::factory()->create(['user_type' => 'admin']);
+        $voucher = $this->finishedVoucher($admin, $merchant, 'Billable Meal', 'AVOU-NOGST');
+        $this->redeem($voucher, $merchant, 2);
+
+        $this->actingAs($user);
+
+        Livewire::test(Index::class)
+            ->call('openInvoiceModal', $voucher->id)
+            ->set('bankName', 'DBS')
+            ->set('accountName', 'Kampong Grocer')
+            ->set('accountNumber', '123-456')
+            ->call('saveInvoice')
+            ->assertHasNoErrors();
+
+        $invoice = MerchantAdminVoucherInvoice::query()->firstOrFail();
+        $this->assertSame('0.00', $invoice->gst_rate);
+        $this->assertSame('0.00', $invoice->gst_amount);
+        $this->assertFalse($invoice->hasGst());
+        $this->assertSame(20.0, $invoice->grandTotal());
+
+        $html = view('pdf.merchant-admin-voucher-invoice', [
+            'invoice' => $invoice->load(['merchant', 'generatedBy']),
+            'merchant' => $merchant,
+            'logoSrc' => null,
+        ])->render();
+
+        $this->assertStringNotContainsString('GST (', $html);
+        $this->assertStringNotContainsString('Grand Total', $html);
+        $this->assertStringContainsString('Total due', $html);
+    }
+
     public function test_custom_invoice_number_is_saved_and_duplicates_are_rejected(): void
     {
         [$user, $merchant] = $this->actingMerchant();
