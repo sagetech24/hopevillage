@@ -54,6 +54,7 @@ class EntryScansPerLocation extends Component
             ->whereNotIn('name', [
                 PointsService::ACTIVITY_VOUCHER_REDEEM,
                 PointsService::ACTIVITY_ADMIN_VOUCHER_REDEEM,
+                PointsService::ACTIVITY_EVENT_JOIN,
             ])
             ->orderBy('name')
             ->get(['id', 'name', 'description']);

@@ -89,8 +89,8 @@ class EntryScansPerLocationChartTest extends TestCase
         $member = User::factory()->create(['user_type' => 'member']);
 
         $joinType = ActivityType::query()->create([
-            'name' => PointsService::ACTIVITY_EVENT_JOIN,
-            'description' => 'Member Join Event',
+            'name' => 'member_entry_scan',
+            'description' => 'Member Entry Scan',
             'is_active' => true,
         ]);
 
@@ -122,10 +122,40 @@ class EntryScansPerLocationChartTest extends TestCase
         $data = Livewire::test(EntryScansPerLocation::class)
             ->viewData('activityTypesData');
 
-        $joinDataset = $this->datasetByLabel($data, 'Member Join Event');
+        $joinDataset = $this->datasetByLabel($data, 'Member Entry Scan');
         $this->assertNotNull($joinDataset);
         $this->assertSame(1, $this->todayCount($joinDataset));
         $this->assertSame(1, array_sum($joinDataset['data']));
+    }
+
+    public function test_chart_excludes_member_join_event_activities(): void
+    {
+        $member = User::factory()->create(['user_type' => 'member']);
+
+        $joinType = ActivityType::query()->create([
+            'name' => PointsService::ACTIVITY_EVENT_JOIN,
+            'description' => 'Member Join Event',
+            'is_active' => true,
+        ]);
+
+        $location = Location::query()->create([
+            'name' => 'Join Location',
+            'is_active' => true,
+            'location_code' => 'LOC-JOIN02',
+        ]);
+
+        MemberActivity::query()->create([
+            'user_id' => $member->id,
+            'activity_type_id' => $joinType->id,
+            'location_id' => $location->id,
+            'activity_time' => now(),
+            'metadata' => null,
+        ]);
+
+        $data = Livewire::test(EntryScansPerLocation::class)
+            ->viewData('activityTypesData');
+
+        $this->assertNull($this->datasetByLabel($data, 'Member Join Event'));
     }
 
     public function test_chart_does_not_duplicate_member_redeem_voucher_activity_type(): void
