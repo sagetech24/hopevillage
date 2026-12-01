@@ -215,7 +215,7 @@
                                 type="text"
                                 wire:model.live.debounce.300ms="search"
                                 placeholder="Search members (name, email, FIN, WhatsApp)..."
-                                class="w-full px-4 py-2 {{ $search !== '' ? 'pr-10' : '' }} border text-gray-700 border-gray-500 rounded-full focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                                class="w-full px-4 py-2 {{ $search !== '' ? 'pr-10' : '' }} border text-gray-700 border-gray-500 rounded-full focus:ring-0 focus:ring-orange-500 focus:border-orange-500"
                             >
                             @if($search !== '')
                                 <button
@@ -235,7 +235,7 @@
                             <select
                                 wire:model.live="userTypeFilter"
                                 aria-label="User type"
-                                class="w-full px-4 py-2 border text-gray-700 border-gray-500 rounded-full focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                                class="w-full px-4 py-2 border text-gray-700 border-gray-500 rounded-full focus:ring-0 focus:ring-orange-500 focus:border-orange-500"
                             >
                                 <option value="member">Members</option>
                                 <option value="merchant_user">Merchant User</option>
@@ -244,7 +244,7 @@
                         <div class="lg:col-span-2">
                             <select
                                 wire:model.live="typeOfWorkFilter"
-                                class="w-full px-4 py-2 border text-gray-700 border-gray-500 rounded-full focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                                class="w-full px-4 py-2 border text-gray-700 border-gray-500 rounded-full focus:ring-0 focus:ring-orange-500 focus:border-orange-500"
                             >
                                 <option value="all">Work Type</option>
                                 <option value="empty">Empty / Not specified</option>
@@ -253,10 +253,10 @@
                                 <option value="Others">Others</option>
                             </select>
                         </div>
-                        <div class="lg:col-span-4 flex flex-wrap gap-2 items-center">
+                        <div class="lg:col-span-3 flex flex-wrap gap-2 items-center">
                             <select
                                 wire:model.live="pointsSort"
-                                class="flex-1 min-w-0 px-4 py-2 border text-gray-700 border-gray-500 rounded-full focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                                class="flex-1 min-w-0 px-4 py-2 border text-gray-700 border-gray-500 rounded-full focus:ring-0 focus:ring-orange-500 focus:border-orange-500"
                             >
                                 <option value="default">Sort by Date</option>
                                 <option value="highest">Sort by Points: Highest to lowest</option>
@@ -268,19 +268,30 @@
                                 <option value="active_30d">Top 30-day active members</option>
                                 <option value="active_90d">Top 90-day active members</option>
                             </select>
-                            @can('can_export_data')
-                                <button
-                                    type="button"
-                                    wire:click="exportToCsv"
-                                    class="shrink-0 inline-flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium rounded-full transition-colors whitespace-nowrap"
-                                >
+                        </div>
+                        @can('can_export_data')
+                            <button
+                                type="button"
+                                wire:click="exportToCsv"
+                                wire:target="exportToCsv"
+                                wire:loading.attr="disabled"
+                                class="flex items-center gap-2 justify-center disabled:opacity-70 disabled:cursor-not-allowed text-orange-500 text-sm font-medium"
+                            >
+                                <span wire:loading.remove wire:target="exportToCsv" class="flex justify-center items-center gap-1 text-sm">
                                     <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
                                     </svg>
                                     Export
-                                </button>
-                            @endcan
-                        </div>
+                                </span>
+                                <span wire:loading wire:target="exportToCsv" class="flex justify-center items-center gap-1 text-sm">
+                                    <svg class="size-4 animate-spin text-orange-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                    </svg>
+                                    Exporting..
+                                </span>
+                            </button>
+                        @endcan
                     </div>
                     @if($this->hasUrlFilterValues())
                         <button

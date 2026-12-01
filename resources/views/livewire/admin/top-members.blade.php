@@ -24,19 +24,22 @@
                             $highlight = number_format(max(0, (10 - $rank) / 9) * 0.24, 3);
                         @endphp
                         <tr class="top-members-rank-row" style="--rank-hl: {{ $highlight }};">
-                            <td>
+                            @php
+                                $received = (int) ($member->lifetime_points ?? 0);
+                                $wallet = (int) ($member->total_points ?? 0);
+                                // Net spent on marketplace/admin vouchers (refunds already netted out).
+                                $redeemed = max(0, $received - $wallet);
+                            @endphp
+                            <td class="align-top">
                                 <p class="bg-gray-500 text-white px-2 py-1.5 flex items-center justify-center text-sm rounded-full">{{ $rank }}</p>
                             </td>
-                            <td>
+                            <td class="align-top">
                                 <a href="{{ route('admin.members.profile', $member->qr_code) }}" class="font-medium transition-all duration-300 hover:underline text-orange-600 hover:text-orange-700 cursor-pointer">{{ $member->name }}</a>
                             </td>
-                            <td>
-                                <div class="flex items-center gap-1">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 stroke-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                                    </svg>
-                                    <span class="text-gray-500 text-sm font-semibold">{{ number_format($member->lifetime_points ?? 0) }}</span>
-                                </div>
+                            <td class="align-top text-right">
+                                <div class="text-sm font-semibold text-gray-800">{{ number_format($wallet) }}</div>
+                                <span class="block text-xs font-normal text-gray-500 whitespace-nowrap" title="Total points ever received. Used for ranking.">Received: {{ number_format($received) }}</span>
+                                <span class="block text-xs font-normal text-gray-500 whitespace-nowrap" title="Points spent on marketplace items and admin vouchers (net of refunds).">Redeemed: {{ number_format($redeemed) }}</span>
                             </td>
                         </tr>
                     @empty

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Admin\TopMembers;
 use App\Livewire\Member\DashboardRanking;
 use App\Models\ActivityType;
 use App\Models\PointLog;
@@ -186,6 +187,43 @@ class MemberRankingTest extends TestCase
         $this->earn($member, -30);
 
         $this->assertSame(70, (int) $member->fresh()->lifetime_points);
+    }
+
+    public function test_admin_top_ranked_members_follow_lifetime_rank_and_show_received_and_redeemed(): void
+    {
+        $spender = User::factory()->create([
+            'user_type' => 'member',
+            'name' => 'Spender',
+            'qr_code' => 'spender-qr',
+            'total_points' => 0,
+            'created_at' => now()->subDay(),
+        ]);
+        $saver = User::factory()->create([
+            'user_type' => 'member',
+            'name' => 'Saver',
+            'qr_code' => 'saver-qr',
+            'total_points' => 0,
+            'created_at' => now()->subDays(5),
+        ]);
+
+        $this->earn($spender, 300);
+        $this->earn($saver, 285);
+
+        app(PointsService::class)->deductWithinTransaction(
+            $spender,
+            188,
+            PointsService::ACTIVITY_MARKETPLACE_REDEEM,
+            'Marketplace purchase',
+        );
+
+        // Spender has the smaller wallet (112) but the higher lifetime total, so they rank first.
+        Livewire::test(TopMembers::class)
+            ->assertSeeInOrder(['Spender', 'Saver'])
+            ->assertSee('112')
+            ->assertSee('Received: 300')
+            ->assertSee('Redeemed: 188')
+            ->assertSee('Received: 285')
+            ->assertSee('Redeemed: 0');
     }
 
     public function test_dashboard_shows_authenticated_member_rank(): void
