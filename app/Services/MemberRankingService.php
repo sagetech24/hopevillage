@@ -9,7 +9,10 @@ use Illuminate\Support\Collection;
 class MemberRankingService
 {
     /**
-     * Rank among members by total_points DESC, then created_at ASC, then id ASC.
+     * Rank among members by lifetime_points DESC, then created_at ASC, then id ASC.
+     *
+     * lifetime_points is the total points a member has earned, regardless of how many
+     * were later spent on marketplace items or admin vouchers (wallet = total_points).
      */
     public function rankFor(User $user): int
     {
@@ -17,17 +20,17 @@ class MemberRankingService
             return 0;
         }
 
-        $points = (int) ($user->total_points ?? 0);
+        $points = (int) ($user->lifetime_points ?? 0);
 
         return $this->membersQuery()
             ->where(function (Builder $q) use ($user, $points) {
-                $q->where('total_points', '>', $points)
+                $q->where('lifetime_points', '>', $points)
                     ->orWhere(function (Builder $q) use ($user, $points) {
-                        $q->where('total_points', $points)
+                        $q->where('lifetime_points', $points)
                             ->where('created_at', '<', $user->created_at);
                     })
                     ->orWhere(function (Builder $q) use ($user, $points) {
-                        $q->where('total_points', $points)
+                        $q->where('lifetime_points', $points)
                             ->where('created_at', $user->created_at)
                             ->where('id', '<', $user->id);
                     });
@@ -46,7 +49,7 @@ class MemberRankingService
     public function topMembers(int $limit = 5): Collection
     {
         return $this->membersQuery()
-            ->orderByDesc('total_points')
+            ->orderByDesc('lifetime_points')
             ->orderBy('created_at')
             ->orderBy('id')
             ->take($limit)

@@ -51,12 +51,7 @@ class DashboardStats extends Component
     {
         $net = (int) PointLog::query()
             ->join('activity_types', 'activity_types.id', '=', 'point_logs.activity_type_id')
-            ->whereIn('activity_types.name', [
-                PointsService::ACTIVITY_ADMIN_VOUCHER_CLAIM,
-                PointsService::ACTIVITY_MARKETPLACE_REDEEM,
-                PointsService::ACTIVITY_MARKETPLACE_REFUND,
-                PointsService::ACTIVITY_ADMIN_VOUCHER_VOID,
-            ])
+            ->whereIn('activity_types.name', PointsService::REDEMPTION_ACTIVITY_TYPES)
             ->sum('point_logs.points');
 
         return max(0, -$net);

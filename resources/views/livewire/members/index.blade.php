@@ -429,7 +429,18 @@
                                                 <span class="text-gray-400">-</span>
                                             @endif
                                         </td>
-                                        <td class="px-6 py-4 text-sm font-semibold text-gray-800">{{ $member->total_points }}</td>
+                                        <td class="px-6 py-4 text-sm font-semibold text-gray-800">
+                                            {{ $member->total_points }}
+                                            @if($member->user_type === 'member')
+                                                @php
+                                                    $received = (int) ($member->lifetime_points ?? 0);
+                                                    // Net spent on marketplace/admin vouchers (refunds already netted out).
+                                                    $redeemed = max(0, $received - (int) ($member->total_points ?? 0));
+                                                @endphp
+                                                <span class="block text-xs font-normal text-gray-500 mt-0.5" title="Total points ever received. Used for ranking.">Received: {{ number_format($received) }}</span>
+                                                <span class="block text-xs font-normal text-gray-500" title="Points spent on marketplace items and admin vouchers (net of refunds).">Redeemed: {{ number_format($redeemed) }}</span>
+                                            @endif
+                                        </td>
                                         @if($this->activeMembersPeriodDays())
                                             <td class="px-6 py-4 text-sm font-semibold text-gray-800">{{ $member->period_activity_count ?? 0 }}</td>
                                         @endif

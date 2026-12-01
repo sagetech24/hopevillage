@@ -350,14 +350,14 @@ class Index extends Component
             ->where('user_type', $this->resolvedUserTypeFilter());
 
         if ($this->resolvedUserTypeFilter() === 'member') {
-            // Same ordering as MemberRankingService: points DESC, created_at ASC, id ASC.
+            // Same ordering as MemberRankingService: lifetime points DESC, created_at ASC, id ASC.
             $query->selectSub(
                 DB::table('users as r')
                     ->selectRaw('COUNT(*) + 1')
                     ->where('r.user_type', 'member')
                     ->whereNull('r.deleted_at')
-                    ->whereRaw('(COALESCE(r.total_points, 0) > COALESCE(users.total_points, 0)
-                        OR (COALESCE(r.total_points, 0) = COALESCE(users.total_points, 0)
+                    ->whereRaw('(COALESCE(r.lifetime_points, 0) > COALESCE(users.lifetime_points, 0)
+                        OR (COALESCE(r.lifetime_points, 0) = COALESCE(users.lifetime_points, 0)
                             AND (r.created_at < users.created_at
                                 OR (r.created_at = users.created_at AND r.id < users.id))))'),
                 'member_rank'
@@ -384,9 +384,9 @@ class Index extends Component
         }
 
         if ($this->pointsSort === 'rank_asc') {
-            $query->orderByDesc('total_points')->orderBy('created_at')->orderBy('id');
+            $query->orderByDesc('lifetime_points')->orderBy('created_at')->orderBy('id');
         } elseif ($this->pointsSort === 'rank_desc') {
-            $query->orderBy('total_points')->orderByDesc('created_at')->orderByDesc('id');
+            $query->orderBy('lifetime_points')->orderByDesc('created_at')->orderByDesc('id');
         } elseif ($this->pointsSort === 'highest') {
             $query->orderByDesc('total_points');
         } elseif ($this->pointsSort === 'lowest') {

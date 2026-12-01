@@ -2,7 +2,7 @@
 
 namespace App\Livewire\Admin;
 
-use App\Models\User;
+use App\Services\MemberRankingService;
 use Livewire\Component;
 
 class TopMembers extends Component
@@ -14,10 +14,7 @@ class TopMembers extends Component
 
     public function getTopMembersProperty()
     {
-        return User::where('user_type', 'member')
-            ->orderBy('total_points', 'desc')
-            ->take(10)
-            ->get();
+        return app(MemberRankingService::class)->topMembers(10);
     }
 
     public function render()

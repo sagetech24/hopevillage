@@ -208,6 +208,7 @@
                             <div class="rounded-xl border border-gray-300 bg-green-50 p-4 shadow-sm">
                                 <p class="text-xs text-gray-600">Total Points</p>
                                 <p class="text-2xl font-bold text-gray-800">{{ $member->total_points }}</p>
+                                <p class="text-xs text-gray-500 mt-1" title="Total points earned, including points already spent. Used for ranking.">{{ number_format($member->lifetime_points ?? 0) }} earned (lifetime)</p>
                             </div>
                             <div class="rounded-xl border border-gray-300 bg-yellow-50 p-4 shadow-sm">
                                 <p class="text-xs text-gray-600">Used Vouchers</p>

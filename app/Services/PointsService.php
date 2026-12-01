@@ -44,6 +44,20 @@ class PointsService
 
     public const ACTIVITY_MARKETPLACE_REFUND = 'marketplace_refund';
 
+    /**
+     * Activity types that move points in/out of the wallet because of redemptions
+     * (spend, refunds and voids). They do not count toward lifetime points
+     * (`users.lifetime_points`), which drive member ranking.
+     *
+     * @var list<string>
+     */
+    public const REDEMPTION_ACTIVITY_TYPES = [
+        self::ACTIVITY_ADMIN_VOUCHER_CLAIM,
+        self::ACTIVITY_MARKETPLACE_REDEEM,
+        self::ACTIVITY_MARKETPLACE_REFUND,
+        self::ACTIVITY_ADMIN_VOUCHER_VOID,
+    ];
+
     // Fallback points (used only if no admin configuration exists)
     private const FALLBACK_POINTS_ACCOUNT_VERIFICATION = 10;
 

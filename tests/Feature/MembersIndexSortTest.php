@@ -73,6 +73,23 @@ class MembersIndexSortTest extends TestCase
         $this->assertSame([$low->id, $high->id], $component->viewData('members')->pluck('id')->take(2)->all());
     }
 
+    public function test_points_column_shows_received_and_redeemed_breakdown(): void
+    {
+        $this->actingAsAdmin();
+
+        // Wallet 400, lifetime received 600 => redeemed 200.
+        User::factory()->create([
+            'user_type' => 'member',
+            'name' => 'Breakdown Member',
+            'total_points' => 400,
+            'lifetime_points' => 600,
+        ]);
+
+        Livewire::test(Index::class)
+            ->assertSee('Received: 600')
+            ->assertSee('Redeemed: 200');
+    }
+
     public function test_date_column_sort_clears_points_sort(): void
     {
         $this->actingAsAdmin();

@@ -3,8 +3,11 @@
 namespace Tests\Feature;
 
 use App\Livewire\Member\DashboardRanking;
+use App\Models\ActivityType;
+use App\Models\PointLog;
 use App\Models\User;
 use App\Services\MemberRankingService;
+use App\Services\PointsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -104,6 +107,87 @@ class MemberRankingTest extends TestCase
         $this->assertCount(1, $ranking->topMembers(5));
     }
 
+    public function test_new_user_lifetime_points_default_to_starting_balance(): void
+    {
+        $member = User::factory()->create([
+            'user_type' => 'member',
+            'total_points' => 75,
+        ]);
+
+        $this->assertSame(75, (int) $member->fresh()->lifetime_points);
+    }
+
+    public function test_spending_points_does_not_lower_rank(): void
+    {
+        $one = User::factory()->create([
+            'user_type' => 'member',
+            'total_points' => 0,
+            'created_at' => now()->subDays(2),
+        ]);
+        $two = User::factory()->create([
+            'user_type' => 'member',
+            'total_points' => 0,
+            'created_at' => now()->subDays(5),
+        ]);
+
+        $this->earn($one, 600);
+        $this->earn($two, 550);
+
+        app(PointsService::class)->deductWithinTransaction(
+            $one,
+            200,
+            PointsService::ACTIVITY_MARKETPLACE_REDEEM,
+            'Marketplace purchase',
+        );
+
+        $one->refresh();
+        $two->refresh();
+
+        // Wallet dropped below member two, but lifetime points (ranking) did not.
+        $this->assertSame(400, (int) $one->total_points);
+        $this->assertSame(600, (int) $one->lifetime_points);
+
+        $ranking = app(MemberRankingService::class);
+        $this->assertSame(1, $ranking->rankFor($one));
+        $this->assertSame(2, $ranking->rankFor($two));
+        $this->assertSame(
+            [$one->id, $two->id],
+            $ranking->topMembers(5)->pluck('id')->all()
+        );
+    }
+
+    public function test_marketplace_refund_does_not_inflate_lifetime_points(): void
+    {
+        $member = User::factory()->create([
+            'user_type' => 'member',
+            'total_points' => 0,
+        ]);
+
+        $this->earn($member, 100);
+
+        $points = app(PointsService::class);
+        $points->deductWithinTransaction($member, 50, PointsService::ACTIVITY_MARKETPLACE_REDEEM, 'Purchase');
+        $points->creditPointsWithinTransaction($member->refresh(), 50, PointsService::ACTIVITY_MARKETPLACE_REFUND, 'Refund');
+
+        $member->refresh();
+
+        $this->assertSame(100, (int) $member->total_points);
+        $this->assertSame(100, (int) $member->lifetime_points);
+    }
+
+    public function test_reversing_an_earned_activity_lowers_lifetime_points(): void
+    {
+        $member = User::factory()->create([
+            'user_type' => 'member',
+            'total_points' => 0,
+        ]);
+
+        $this->earn($member, 100);
+        $this->earn($member, -30);
+
+        $this->assertSame(70, (int) $member->fresh()->lifetime_points);
+    }
+
     public function test_dashboard_shows_authenticated_member_rank(): void
     {
         User::factory()->create([
@@ -138,5 +222,27 @@ class MemberRankingTest extends TestCase
         Livewire::test(DashboardRanking::class, ['variant' => 'list'])
             ->assertSee('Top Members')
             ->assertSee('You: #2');
+    }
+
+    /**
+     * Award (or reverse, when negative) points through an earn-type activity,
+     * mirroring how the app writes a point log and moves the wallet balance.
+     */
+    private function earn(User $user, int $points): void
+    {
+        $type = ActivityType::query()->firstOrCreate(
+            ['name' => PointsService::ACTIVITY_EVENT_JOIN],
+            ['description' => 'Member joined event', 'is_active' => true],
+        );
+
+        PointLog::query()->create([
+            'user_id' => $user->id,
+            'activity_type_id' => $type->id,
+            'points' => $points,
+            'description' => 'Test earn',
+            'awarded_at' => now(),
+        ]);
+
+        $user->increment('total_points', $points);
     }
 }

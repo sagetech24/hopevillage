@@ -49,6 +49,7 @@ class User extends Authenticatable
         'qr_code',
         'is_verified',
         'total_points',
+        'lifetime_points',
         'current_merchant_id',
         'referred_by_user_id',
         'singpass_sub',
@@ -76,6 +77,17 @@ class User extends Authenticatable
     protected $appends = [
         'profile_photo_url',
     ];
+
+    protected static function booted(): void
+    {
+        // A user created with a starting balance has "earned" that balance, so
+        // lifetime points (used for ranking) default to it unless set explicitly.
+        static::creating(function (User $user) {
+            if (! array_key_exists('lifetime_points', $user->getAttributes())) {
+                $user->lifetime_points = (int) ($user->total_points ?? 0);
+            }
+        });
+    }
 
     /**
      * Get the attributes that should be cast.
