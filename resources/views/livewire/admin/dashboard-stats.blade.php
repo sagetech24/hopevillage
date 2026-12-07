@@ -67,9 +67,11 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12V8H6a2 2 0 01-2-2c0-1.1.9-2 2-2h12v4m2 4v4h-4a2 2 0 010-4h4zm0 0v4a2 2 0 01-2 2H6a2 2 0 01-2-2V6"></path>
                 </svg>
             </div>
-            <div class="stat-title font-semibold">{{ __('Total Redemption Points') }}</div>
+            <div class="stat-title font-semibold">{{ __('Total Points Redeemed') }}</div>
             <div class="stat-value text-accent lg:text-3xl text-xl">{{ number_format($totalRedemptionPoints) }}</div>
-            <div class="stat-desc">{{ __('Redeemed') }} <br> ({{ __('from Marketplace, vouchers ...') }})</div>
+            <div class="stat-desc">{{ __('Balance for redemption:') }}
+                <span class="font-bold">{{ number_format($totalPoints - $totalRedemptionPoints) }}</span>
+            </div>
         </div>
     </div>
 </div>
