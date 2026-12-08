@@ -48,6 +48,14 @@ Route::post('/api/check-whatsapp', [WhatsAppValidationController::class, 'check'
 // Public Merchant Application Route
 Route::get('/merchant/apply', \App\Livewire\Merchant\Apply::class)->name('merchant.apply');
 
+// Public file-based documentation (Markdown files under /documentation)
+Route::middleware('throttle:60,1')->prefix('documentation')->name('documentation.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\DocumentationController::class, 'index'])->name('index');
+    // Must stay before the {slug} route so "asset" is not treated as a guide slug.
+    Route::get('/asset/{doc}', [\App\Http\Controllers\DocumentationController::class, 'asset'])->name('asset');
+    Route::get('/{slug}', [\App\Http\Controllers\DocumentationController::class, 'show'])->name('show');
+});
+
 // Singpass Authentication Routes
 Route::get('/auth/singpass', [SingpassController::class, 'redirect'])->name('singpass.redirect');
 Route::get('/auth/singpass/callback', [SingpassController::class, 'callback'])->name('singpass.callback');
