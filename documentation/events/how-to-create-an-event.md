@@ -1,31 +1,44 @@
 ---
 category: Events
-keywords: create event, new event, event form, start date, end date, venue, max participants, publish
+keywords: create event, add new event, new event, event form, start date, end date, venue, max participants, publish, draft
 sort: 10
 ---
 
 # How to Create an Event
 
-Use this guide to add a new event to a location and publish it so members can see it in Hope Village.
+Use this guide to add a new event under a location and publish it so members can see it in Hope Village.
 
 ## Steps
 
-1. Open the menu (top-right) and click **Locations**.
-2. Open the location that will host the event.
-3. Open the location's **Events** list and click the button to create a new event.
-4. Fill in the event details:
+1. Open the menu (top-right) and click **Events**.
+2. Click **Add new event to …** at the top right.
+   - The button creates the event for the selected location.
+   - Use the dropdown arrow on the right of the button to choose a different location.
+3. Fill in the event details:
+   - **Upload Thumbnail** (JPEG, PNG, or WebP, up to 2 MB)
    - **Title** (required)
-   - **Description**
+   - **Description** (rich text editor)
    - **Start Date** and **Start Time** (required)
-   - **End Date** and **End Time** (required)
+   - **End Date** and **End Time** (required; end date must be on or after the start date)
    - **Venue**
-   - **Max Participants** (optional)
-   - **Upload Thumbnail** for the event image
-5. Set the **Status**. Only **published** events are shown to members.
-6. Save the event.
+   - **Max Participants** (optional — leave blank for no limit)
+4. Set the **Status**:
+   - **Draft** — not shown to members yet
+   - **Published** — visible to members
+   - **Cancelled**
+   - **Completed**
+5. Click **Create Event** (or the create button on the form).
+
+You return to that location's Events list with a success message. An event code such as `EVT-XXXXXXXX` is created automatically for QR check-in.
+
+## Other ways to create
+
+- From a location's Events list: open **Locations**, open the location, open **Events**, then create from there.
+- From a location profile: use the create-event link when it is available.
 
 ## Tips
 
-- Check the start and end dates before publishing. Ended events no longer appear as upcoming.
-- Keep the event as a draft while you are still editing the details, then publish it when it is ready.
-- Open **Events** from the menu to see events from every location in one list.
+- You need the **event.create** permission.
+- Keep the status as **Draft** while you finish the details, then switch to **Published** when it is ready.
+- End date and time must not be earlier than the start.
+- You can also browse every location's events from the main **Events** page.
