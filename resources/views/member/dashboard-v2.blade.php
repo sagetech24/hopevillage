@@ -2,12 +2,12 @@
     {{-- <div class="min-h-screen pb-20"> --}}
         <div class="max-w-md mx-auto min-h-screen bg-gray-100/60 pb-16">
             <!-- Header Section with Avatar and Greeting -->
-            <div class="bg-linear-to-br from-orange-300 to-orange-400 p-6 pb-8 rounded-b-4xl shadow-lg">
+            <div class="bg-linear-to-br from-orange-400/80 to-orange-500 p-6 pb-8 rounded-b-4xl shadow-lg">
                 <div class="flex items-center justify-between animate-fade-in">
                     <div class="flex items-start gap-3 w-full min-w-0">
                         <div class="min-w-0 w-full">
                             <div class="flex flex-nowrap items-start gap-3 w-full">
-                                <p class="text-orange-100 text-2xl font-bold mb-4 drop-shadow shrink-0">Welcome back!</p>
+                                <p class="text-orange-100 text-lg mb-2 drop-shadow shrink-0">Welcome back!</p>
                                 {{-- <div class="ml-auto shrink-0">
                                     @if(auth()->user()->is_verified)
                                         <span class="text-[11px] font-normal bg-green-400/40 text-white border border-green-400/50 px-2.5 py-1 rounded-full whitespace-nowrap">Verified</span>
@@ -17,20 +17,25 @@
                                 </div> --}}
                             </div>
                             <div class="flex items-start gap-2">
-                                <div class="border-2 border-white bg-white/70 shadow-lg rounded-xl p-2">
-                                    <svg class="size-8" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <g id="SVGRepo_bgCarrier" stroke-width="0"></g><g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g><g id="SVGRepo_iconCarrier"> <path d="M8 13H16C17.7107 13 19.1506 14.2804 19.3505 15.9795L20 21.5M8 13C5.2421 12.3871 3.06717 10.2687 2.38197 7.52787L2 6M8 13V18C8 19.8856 8 20.8284 8.58579 21.4142C9.17157 22 10.1144 22 12 22C13.8856 22 14.8284 22 15.4142 21.4142C16 20.8284 16 19.8856 16 18V17" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"></path> <circle cx="12" cy="6" r="4" stroke="#ffffff" stroke-width="1.5"></circle> </g>
-                                    </svg>
+                                <div class="size-16 shrink-0 flex items-center justify-center border-2 border-white bg-white/70 shadow rounded-full">
+                                    @php
+                                        $nameParts = preg_split('/\s+/', trim(auth()->user()->name ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: ['U'];
+                                        $initials = count($nameParts) >= 2
+                                            ? strtoupper(substr($nameParts[0], 0, 1) . substr($nameParts[array_key_last($nameParts)], 0, 1))
+                                            : strtoupper(substr($nameParts[0], 0, 2));
+                                    @endphp
+                                    <span class="text-orange-600 text-2xl font-bold leading-none tracking-wide">{{ $initials }}</span>
                                 </div>
                                 <div>
-                                    <h2 class="text-orange-900 text-3xl font-bold flex items-center gap-2 drop-shadow leading-tight">
+                                    <h2 class="text-gray-700 text-3xl font-bold flex items-center gap-2 drop-shadow leading-tight">
                                         {{ auth()->user()->name }}
                                     </h2>
                                     <div class="flex flex-col items-start gap-0">
-                                        <span class="text-orange-600 mt-1 text-[0.7rem] font-normal leading-1 capitalize">{{ auth()->user()->type_of_work }}</span>
-                                        <p class="flex items-center gap-0 mt-4">
-                                            <span class="text-white text-[11px] font-mono tracking-wider font-normal leading-0 capitalize">Code:</span>
-                                            <span class="text-white text-[11px] font-mono tracking-wider font-normal leading-0 capitalize">{{ auth()->user()->qr_code }}</span>
+                                        <span class="text-base-content/70 mt-2 drop-shadow drop-shadow-white/10 text-md font-bold leading-1 capitalize">{{ auth()->user()->type_of_work }}</span>
+                                        <p class="flex items-center gap-0 mt-4.5">
+                                            <span class="text-white text-sm font-mono tracking-wider font-normal leading-0 capitalize">
+                                               Code:{{ auth()->user()->qr_code }}
+                                            </span>
                                         </p>
                                     </div>
                                 </div>
@@ -50,8 +55,8 @@
                 {{-- <livewire:member.dashboard-ranking variant="list" wire:key="dashboard-ranking-list" /> --}}
 
                 <!-- Search Section -->
-                <div class="mb-6 animate-slide-down">
-                    <h1 class="text-2xl font-bold text-base-content mb-4">What's on your mind?</h1>
+                {{-- <div class="mb-6 animate-slide-down">
+                    <h1 class="text-2xl font-bold text-base-content mb-4">Find your way around Hope Village</h1>
                     <label class="relative">
                         <svg class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 size-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" class="h-5 w-5 opacity-70">
                             <path fill-rule="evenodd" d="M9.965 11.026a5 5 0 1 1 1.06-1.06l2.755 2.754a.75.75 0 1 1-1.06 1.06l-2.755-2.754ZM10.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z" clip-rule="evenodd" />
@@ -59,12 +64,12 @@
                         <input 
                             type="text" 
                             wire:model.live.debounce.300ms="search"
-                            placeholder="Ask anything about Hope Village" 
+                            placeholder="Search for locations, events, activities, and more" 
                             id="location-search" 
                             class="w-full pl-10 py-3 border border-gray-300 rounded-full focus:ring-2 focus:ring-orange-500 focus:border-orange-500 placeholder:text-gray-400" 
                         />
                     </label>
-                </div>
+                </div> --}}
 
                 <!-- Categories Section -->
                 <div class="mb-8 animate-slide-up delay-100">
