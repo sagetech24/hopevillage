@@ -152,7 +152,10 @@
                                             @endif
                                         </td>
                                         <td class="px-4 py-3 whitespace-nowrap">
-                                            <span class="text-xs px-2 py-0.5 rounded-full {{ $event->statusBadgeClasses() }}">{{ $event->displayStatus() }}</span>
+                                            <div class="flex flex-wrap gap-1">
+                                                <span class="text-xs px-2 py-0.5 rounded-full {{ $event->statusBadgeClasses() }}">{{ $event->displayStatus() }}</span>
+                                                <span class="text-xs px-2 py-0.5 rounded-full {{ $event->audienceBadgeClasses() }}">{{ $event->displayAudience() }}</span>
+                                            </div>
                                         </td>
                                         <td class="px-4 py-3 whitespace-nowrap text-right">
                                             <div
@@ -277,9 +280,14 @@
                     @forelse ($events as $event)
                         <div wire:key="event-card-{{ $event->id }}" class="bg-white border border-gray-300 rounded-xl shadow-md overflow-hidden flex flex-col h-full">
                             <div class="relative h-80 bg-gray-100 flex items-center justify-center overflow-hidden shrink-0">
-                                <span class="absolute top-2 right-2 z-10 shrink-0 text-xs px-2 py-0.5 rounded-full {{ $event->statusBadgeClasses() }}">
-                                    {{ $event->displayStatus() }}
-                                </span>
+                                <div class="absolute top-2 right-2 z-10 flex flex-col items-end gap-1">
+                                    <span class="shrink-0 text-xs px-2 py-0.5 rounded-full {{ $event->statusBadgeClasses() }}">
+                                        {{ $event->displayStatus() }}
+                                    </span>
+                                    <span class="shrink-0 text-xs px-2 py-0.5 rounded-full {{ $event->audienceBadgeClasses() }}">
+                                        {{ $event->displayAudience() }}
+                                    </span>
+                                </div>
                                 @if ($event->thumbnail_url)
                                     <img src="{{ $event->thumbnail_url }}" alt="" class="w-full h-full object-cover">
                                 @else

@@ -27,6 +27,13 @@ class Profile extends Component
             ->withCount('registrations')
             ->firstOrFail();
 
+        if (! $event->isOpenToMember($user)) {
+            session()->flash('message', $event->audienceRestrictionMessage());
+            session()->flash('message_type', 'error');
+            $this->dispatch('scroll-to-top');
+            return;
+        }
+
         if ($event->max_participants && $event->max_participants > 0) {
             if ($event->registrations_count >= $event->max_participants) {
                 session()->flash('message', 'This event is already full.');
@@ -77,8 +84,11 @@ class Profile extends Component
             ])
             ->firstOrFail();
 
+        $isOpenToMember = $event->isOpenToMember(auth()->user());
+
         return view('livewire.member.events.profile', [
             'event' => $event,
+            'isOpenToMember' => $isOpenToMember,
         ])->layout('layouts.app');
     }
 }

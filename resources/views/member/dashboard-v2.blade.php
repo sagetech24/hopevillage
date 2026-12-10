@@ -86,7 +86,7 @@
                                 [
                                     'icon' => '<img width="30" height="30" src="https://img.icons8.com/cotton/64/events--v1.png" alt="events--v1"/>',
                                     'name' => 'Events',
-                                    'count' => \App\Models\Event::where('status', 'published')->where('end_date', '>', now())->count(),
+                                    'count' => \App\Models\Event::where('status', 'published')->where('end_date', '>', now())->openToMember(auth()->user())->count(),
                                     'route' => route('member.events'),
                                     'color' => 'secondary'
                                 ],

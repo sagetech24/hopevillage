@@ -296,6 +296,14 @@
                                         </p>
                                     </div>
                                     <div>
+                                        <label class="text-sm font-medium text-gray-500">Available to</label>
+                                        <p>
+                                            <span class="px-3 py-1 inline-flex text-md leading-5 font-semibold rounded-full {{ $event->audienceBadgeClasses() }}">
+                                                {{ $event->displayAudience() }}
+                                            </span>
+                                        </p>
+                                    </div>
+                                    <div>
                                         <label class="text-sm font-medium text-gray-500">Event Code</label>
                                         <p class="text-gray-900 font-mono">{{ $event->event_code }}</p>
                                     </div>

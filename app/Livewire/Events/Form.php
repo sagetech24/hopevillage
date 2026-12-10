@@ -23,6 +23,7 @@ class Form extends Component
     public $venue = '';
     public $max_participants = '';
     public $status = 'draft';
+    public $audience = Event::AUDIENCE_ALL;
     public $thumbnail;
     public $existingThumbnail = null;
     public $showMessage = false;
@@ -37,6 +38,7 @@ class Form extends Component
         'venue' => 'nullable|string|max:255',
         'max_participants' => 'nullable|integer|min:1',
         'status' => 'required|in:draft,published,cancelled,completed',
+        'audience' => 'required|in:all,migrant_worker,migrant_domestic_worker',
         'thumbnail' => 'nullable|image|max:2048',
     ];
 
@@ -60,6 +62,7 @@ class Form extends Component
             $this->venue = $event->venue;
             $this->max_participants = $event->max_participants;
             $this->status = $event->status;
+            $this->audience = $event->audience ?: Event::AUDIENCE_ALL;
             
             $media = $event->getFirstMedia('thumbnail');
             if ($media) {
@@ -92,6 +95,7 @@ class Form extends Component
                 'venue' => $this->venue,
                 'max_participants' => $this->max_participants ? (int)$this->max_participants : null,
                 'status' => $this->status,
+                'audience' => $this->audience,
             ]);
             $message = 'Event updated successfully.';
         } else {
@@ -105,6 +109,7 @@ class Form extends Component
                 'venue' => $this->venue,
                 'max_participants' => $this->max_participants ? (int)$this->max_participants : null,
                 'status' => $this->status,
+                'audience' => $this->audience,
             ]);
             $message = 'Event created successfully.';
         }

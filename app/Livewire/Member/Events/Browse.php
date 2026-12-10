@@ -30,6 +30,7 @@ class Browse extends Component
             ->where('status', 'published')
             ->where('end_date', '>=', now())
             ->whereHas('location', fn ($q) => $q->whereNull('deleted_at'))
+            ->openToMember($user)
             ->findOrFail($eventId);
 
         if ($event->max_participants && $event->max_participants > 0) {
@@ -81,6 +82,7 @@ class Browse extends Component
             ->where('end_date', '>=', now())
             // Only show events from locations that are not soft deleted
             ->whereHas('location', fn ($q) => $q->whereNull('deleted_at'))
+            ->openToMember(auth()->user())
             ->when($this->search !== '', function ($q) {
                 $q->where(function ($qq) {
                     $qq->where('title', 'like', '%' . $this->search . '%')

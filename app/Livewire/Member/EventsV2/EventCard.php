@@ -168,6 +168,7 @@ class EventCard extends Component
         return Event::query()
             ->where('status', 'published')
             ->whereHas('location', fn ($q) => $q->whereNull('deleted_at'))
+            ->openToMember(auth()->user())
             ->findOrFail($this->event['id']);
     }
 

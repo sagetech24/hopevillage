@@ -21,6 +21,12 @@
                 </div>
             @endif
 
+            @if (! $isOpenToMember)
+                <div class="mb-4 border border-amber-400 bg-amber-50 text-amber-800 px-4 py-3 rounded" role="alert">
+                    <span class="block sm:inline">{{ $event->audienceRestrictionMessage() }}</span>
+                </div>
+            @endif
+
             @php
                 $location = $event->location;
 

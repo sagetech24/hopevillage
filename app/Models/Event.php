@@ -16,6 +16,22 @@ class Event extends Model implements HasMedia
 {
     use HasFactory, InteractsWithMedia, SoftDeletes;
 
+    public const AUDIENCE_ALL = 'all';
+
+    public const AUDIENCE_MIGRANT_WORKER = 'migrant_worker';
+
+    public const AUDIENCE_MIGRANT_DOMESTIC_WORKER = 'migrant_domestic_worker';
+
+    /**
+     * Map audience values to users.type_of_work strings.
+     *
+     * @var array<string, string>
+     */
+    public const AUDIENCE_TYPE_OF_WORK = [
+        self::AUDIENCE_MIGRANT_WORKER => 'Migrant worker',
+        self::AUDIENCE_MIGRANT_DOMESTIC_WORKER => 'Migrant domestic worker',
+    ];
+
     protected $fillable = [
         'location_id',
         'created_by',
@@ -26,6 +42,7 @@ class Event extends Model implements HasMedia
         'venue',
         'max_participants',
         'status',
+        'audience',
         'event_code',
     ];
 
@@ -157,6 +174,92 @@ class Event extends Model implements HasMedia
         return $this->status === 'published'
             && ! $this->hasEnded()
             && ! $this->isFull();
+    }
+
+    public function displayAudience(): string
+    {
+        return match ($this->audience) {
+            self::AUDIENCE_MIGRANT_WORKER => 'Migrant worker',
+            self::AUDIENCE_MIGRANT_DOMESTIC_WORKER => 'Migrant domestic worker',
+            default => 'All',
+        };
+    }
+
+    public function audienceBadgeClasses(): string
+    {
+        return match ($this->audience) {
+            self::AUDIENCE_MIGRANT_WORKER => 'bg-sky-100 border border-sky-400 text-sky-800',
+            self::AUDIENCE_MIGRANT_DOMESTIC_WORKER => 'bg-violet-100 border border-violet-400 text-violet-800',
+            default => 'bg-gray-100 border border-gray-400 text-gray-700',
+        };
+    }
+
+    /**
+     * Whether this event is open to the given member based on type_of_work.
+     * Audience "all" (or null) is open to every member.
+     */
+    public function isOpenToMember(?User $user): bool
+    {
+        $audience = $this->audience ?: self::AUDIENCE_ALL;
+
+        if ($audience === self::AUDIENCE_ALL) {
+            return true;
+        }
+
+        if ($user === null) {
+            return false;
+        }
+
+        $requiredType = self::AUDIENCE_TYPE_OF_WORK[$audience] ?? null;
+
+        if ($requiredType === null) {
+            return true;
+        }
+
+        return $user->type_of_work === $requiredType;
+    }
+
+    public function audienceRestrictionMessage(): string
+    {
+        $label = $this->displayAudience();
+
+        if (($this->audience ?: self::AUDIENCE_ALL) === self::AUDIENCE_ALL) {
+            return 'This event is available to all members.';
+        }
+
+        return "This event is only for {$label}s.";
+    }
+
+    /**
+     * Limit events to those the member may discover or attend by type of work.
+     */
+    public function scopeOpenToMember(Builder $query, ?User $user): Builder
+    {
+        if ($user === null) {
+            return $query->where(function (Builder $q) {
+                $q->whereNull('audience')
+                    ->orWhere('audience', self::AUDIENCE_ALL);
+            });
+        }
+
+        $memberType = $user->type_of_work;
+        $matchingAudience = null;
+
+        foreach (self::AUDIENCE_TYPE_OF_WORK as $audience => $typeOfWork) {
+            if ($memberType === $typeOfWork) {
+                $matchingAudience = $audience;
+                break;
+            }
+        }
+
+        return $query->where(function (Builder $q) use ($matchingAudience) {
+            $q->whereNull('audience')
+                ->orWhere('audience', self::AUDIENCE_ALL);
+
+            if ($matchingAudience !== null) {
+                $q->orWhere('audience', $matchingAudience);
+            }
+        });
     }
 
     public function scheduleKey(): string

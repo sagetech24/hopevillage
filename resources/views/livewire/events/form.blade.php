@@ -206,12 +206,11 @@
                                 @error('venue') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                             </div>
 
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                                 <!-- Max Participants -->
                                 <div>
                                     <label for="max_participants" class="block text-sm font-medium text-gray-700 mb-2">
                                         Max Participants
-                                        <span class="text-sm text-gray-400 italic">(leave blank for no limit)</span>
                                     </label>
                                     <input 
                                         placeholder="Leave blank for no limit"
@@ -239,7 +238,25 @@
                                     </select>
                                     @error('status') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                                 </div>
+                                <!-- Audience -->
+                                <div>
+                                    <label for="audience" class="block text-sm font-medium text-gray-700 mb-2">
+                                        Available to <span class="text-red-500">*</span>
+                                    </label>
+                                    <select
+                                        id="audience"
+                                        wire:model.blur="audience"
+                                        class="w-full px-4 py-2 border rounded-full focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-gray-700 @error('audience') border-red-500 @enderror"
+                                    >
+                                        <option value="all">All</option>
+                                        <option value="migrant_worker">Migrant worker</option>
+                                        <option value="migrant_domestic_worker">Migrant domestic worker</option>
+                                    </select>
+                                    <p class="mt-1 text-xs text-gray-500">By default, the event is available to all members.</p>
+                                    @error('audience') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
+                                </div>
                             </div>
+
 
                             <!-- Submit Buttons -->
                             <br />

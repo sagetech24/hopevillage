@@ -47,6 +47,7 @@ class Browse extends Component
             ->where('status', 'published')
             ->where('end_date', '>=', now())
             ->whereHas('location', fn ($q) => $q->whereNull('deleted_at'))
+            ->openToMember($user)
             ->findOrFail($eventId);
 
         try {
@@ -83,6 +84,7 @@ class Browse extends Component
             ->where('status', 'published')
             ->where('end_date', '>=', now())
             ->whereHas('location', fn ($q) => $q->whereNull('deleted_at'))
+            ->openToMember($user)
             ->findOrFail($eventId);
 
         try {
@@ -126,6 +128,7 @@ class Browse extends Component
             ->where('status', 'published')
             ->where('end_date', '>=', now())
             ->whereHas('location', fn ($q) => $q->whereNull('deleted_at'))
+            ->openToMember($user)
             ->findOrFail($eventId);
 
         if ($event->max_participants && $event->max_participants > 0) {
@@ -187,6 +190,7 @@ class Browse extends Component
             ->where('end_date', '>=', now())
             // Only show events from locations that are not soft deleted
             ->whereHas('location', fn ($q) => $q->whereNull('deleted_at'))
+            ->openToMember(auth()->user())
             // Filter by date range based on filter type
             ->when($this->filter === 'upcoming', function ($q) {
                 // Show events within the next 7 days

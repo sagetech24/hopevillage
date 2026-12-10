@@ -1,6 +1,6 @@
 ---
 category: Events
-keywords: edit event, update event, change status, thumbnail, venue, max participants, draft, published
+keywords: edit event, update event, change status, thumbnail, venue, max participants, draft, published, available to, migrant worker, migrant domestic worker
 sort: 40
 ---
 
@@ -21,6 +21,7 @@ Use this guide to update an event's details, photo, schedule, or status.
    - **Venue**
    - **Max Participants**
    - **Status** (**Draft**, **Published**, **Cancelled**, **Completed**)
+   - **Available to** (**All**, **Migrant worker**, **Migrant domestic worker**)
 5. Click **Update Event** (or the update button on the form).
 
 You return to that location's Events list with a success message. The event code does not change.
@@ -30,5 +31,6 @@ You return to that location's Events list with a success message. The event code
 - You need the **event.edit** permission.
 - Leave the thumbnail field empty if you only want to change text or dates. The current photo stays in place.
 - Only **Published** events are shown to members. Switch from **Draft** when the event is ready.
+- Changing **Available to** updates who can see the event in the member portal and who can be checked in by QR scan.
 - End date must be on or after the start date.
 - Use **Cancel** if you do not want to save.

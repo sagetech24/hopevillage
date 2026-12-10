@@ -107,6 +107,14 @@ class EventRegistrationController extends Controller
                     ], 422);
                 }
 
+                if (! $event->isOpenToMember($user)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => $event->audienceRestrictionMessage(),
+                        'error' => $event->audienceRestrictionMessage(),
+                    ], 422);
+                }
+
                 $pointsBefore = (int) $user->total_points;
 
                 // Find or create event registration

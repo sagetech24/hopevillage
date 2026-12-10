@@ -118,6 +118,11 @@ class EventQrCodeModal extends Component
             return;
         }
 
+        if (! $this->event->isOpenToMember($user)) {
+            $this->error = $this->event->audienceRestrictionMessage();
+            return;
+        }
+
         // Validate geolocation proximity before check-in (event's location)
         if ($this->event->location) {
             $geoService = app(GeoService::class);

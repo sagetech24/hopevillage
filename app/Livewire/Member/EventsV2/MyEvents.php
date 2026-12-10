@@ -30,6 +30,7 @@ class MyEvents extends Component
         $event = Event::query()
             ->where('status', 'published')
             ->whereHas('location', fn ($q) => $q->whereNull('deleted_at'))
+            ->openToMember($user)
             ->findOrFail($eventId);
 
         try {
@@ -65,6 +66,7 @@ class MyEvents extends Component
         $event = Event::query()
             ->where('status', 'published')
             ->whereHas('location', fn ($q) => $q->whereNull('deleted_at'))
+            ->openToMember($user)
             ->findOrFail($eventId);
 
         try {
@@ -106,6 +108,7 @@ class MyEvents extends Component
         $event = Event::query()
             ->where('status', 'published')
             ->whereHas('location', fn ($q) => $q->whereNull('deleted_at'))
+            ->openToMember($user)
             ->findOrFail($eventId);
 
         if ($event->max_participants && $event->max_participants > 0) {

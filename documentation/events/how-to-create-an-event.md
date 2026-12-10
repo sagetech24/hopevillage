@@ -1,6 +1,6 @@
 ---
 category: Events
-keywords: create event, add new event, new event, event form, start date, end date, venue, max participants, publish, draft
+keywords: create event, add new event, new event, event form, start date, end date, venue, max participants, publish, draft, available to, migrant worker, migrant domestic worker
 sort: 10
 ---
 
@@ -27,7 +27,11 @@ Use this guide to add a new event under a location and publish it so members can
    - **Published** — visible to members
    - **Cancelled**
    - **Completed**
-5. Click **Create Event** (or the create button on the form).
+5. Set **Available to** (who may see and attend the event):
+   - **All** (default) — every member
+   - **Migrant worker** — only members with that type of work
+   - **Migrant domestic worker** — only members with that type of work
+6. Click **Create Event** (or the create button on the form).
 
 You return to that location's Events list with a success message. An event code such as `EVT-XXXXXXXX` is created automatically for QR check-in.
 
@@ -40,5 +44,6 @@ You return to that location's Events list with a success message. An event code 
 
 - You need the **event.create** permission.
 - Keep the status as **Draft** while you finish the details, then switch to **Published** when it is ready.
+- Leave **Available to** as **All** unless the event is only for one type of work.
 - End date and time must not be earlier than the start.
 - You can also browse every location's events from the main **Events** page.
