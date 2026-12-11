@@ -8,6 +8,11 @@
 
         @php
             $lang = request()->get('lang', 'en');
+            $allowedTypeOfWork = ['Migrant worker', 'Migrant domestic worker'];
+            $typeOfWorkFromUrl = request()->query('typeOfWork');
+            $defaultTypeOfWork = in_array($typeOfWorkFromUrl, $allowedTypeOfWork, true)
+                ? $typeOfWorkFromUrl
+                : 'Migrant worker';
         @endphp
 
         <p class="my-4 text-left text-sm text-gray-500">
@@ -148,7 +153,14 @@
 
             <div
                 class="mt-4"
-                x-data="{ typeOfWork: '{{ old('type_of_work', 'Migrant worker') }}' }"
+                x-data="{
+                    typeOfWork: @js(old('type_of_work', $defaultTypeOfWork)),
+                    syncTypeOfWorkParam(value) {
+                        const url = new URL(window.location.href);
+                        url.searchParams.set('typeOfWork', value);
+                        window.history.replaceState({}, '', url);
+                    }
+                }"
             >
                 <x-label for="type_of_work" value="{{ 
                     match($lang) {
@@ -162,7 +174,7 @@
                 <div class="mt-2 grid grid-cols-2 rounded-2xl bg-orange-50 border border-orange-200" role="group" aria-label="Type of Work">
                     <button
                         type="button"
-                        @click="typeOfWork = 'Migrant worker'"
+                        @click="typeOfWork = 'Migrant worker'; syncTypeOfWorkParam('Migrant worker')"
                         :class="typeOfWork === 'Migrant worker'
                             ? 'bg-orange-300 text-white shadow-sm border-orange-300'
                             : 'bg-white text-gray-600 border-transparent hover:border-orange-300 hover:text-orange-600'"
@@ -183,7 +195,7 @@
                     </button>
                     <button
                         type="button"
-                        @click="typeOfWork = 'Migrant domestic worker'"
+                        @click="typeOfWork = 'Migrant domestic worker'; syncTypeOfWorkParam('Migrant domestic worker')"
                         :class="typeOfWork === 'Migrant domestic worker'
                             ? 'bg-orange-300 text-white shadow-sm border-orange-300'
                             : 'bg-white text-gray-600 border-transparent hover:border-orange-300 hover:text-orange-600'"
