@@ -90,6 +90,60 @@ class MembersIndexSortTest extends TestCase
             ->assertSee('Redeemed: 200');
     }
 
+    public function test_rank_top_sort_keeps_only_the_highest_ranked_members(): void
+    {
+        $this->actingAsAdmin();
+
+        $ranked = collect(range(1, 12))->map(function (int $place) {
+            return User::factory()->create([
+                'user_type' => 'member',
+                'name' => 'Ranked '.$place,
+                'lifetime_points' => 1000 - $place,
+                'total_points' => 1000 - $place,
+                'created_at' => now()->subDays($place),
+            ]);
+        });
+
+        // High wallet balance, but low lifetime points, so this member is not in the top 10 by rank.
+        $spender = User::factory()->create([
+            'user_type' => 'member',
+            'name' => 'High Wallet Low Rank',
+            'lifetime_points' => 1,
+            'total_points' => 5000,
+        ]);
+
+        $topTen = Livewire::test(Index::class)
+            ->set('pointsSort', 'rank_top_10')
+            ->assertSee('Showing the top 10 members by rank')
+            ->viewData('members');
+
+        $this->assertSame(10, $topTen->total());
+        $this->assertSame(
+            $ranked->take(10)->pluck('id')->all(),
+            $topTen->pluck('id')->all()
+        );
+        $this->assertNotContains($spender->id, $topTen->pluck('id')->all());
+        $this->assertSame(1, (int) $topTen->first()->member_rank);
+
+        $topFifty = Livewire::test(Index::class)
+            ->set('pointsSort', 'rank_top_50');
+
+        $this->assertSame(13, $topFifty->viewData('members')->total());
+
+        $topFifty->call('gotoPage', 2);
+        $this->assertContains($spender->id, $topFifty->viewData('members')->pluck('id')->all());
+    }
+
+    public function test_rank_top_options_are_in_the_sort_filter(): void
+    {
+        $this->actingAsAdmin();
+
+        Livewire::test(Index::class)
+            ->assertSee('Sort by Rank: Top 10')
+            ->assertSee('Sort by Rank: Top 50')
+            ->assertSee('Sort by Rank: Top 100');
+    }
+
     public function test_date_column_sort_clears_points_sort(): void
     {
         $this->actingAsAdmin();

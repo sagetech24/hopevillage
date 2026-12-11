@@ -26,7 +26,7 @@ class Index extends Component
 
     public string $dateSort = 'desc'; // desc | asc
 
-    public string $pointsSort = 'default'; // default | highest | lowest | top_20 | top_50 | active_30d | active_90d
+    public string $pointsSort = 'default'; // default | highest | lowest | top_20 | top_50 | rank_top_10 | rank_top_50 | rank_top_100 | active_30d | active_90d
 
     public bool $showMessage = false;
 
@@ -46,7 +46,7 @@ class Index extends Component
 
     private const VALID_WORK_TYPES = ['all', 'empty', 'Migrant worker', 'Migrant domestic worker', 'Others'];
 
-    private const VALID_POINTS_SORTS = ['default', 'highest', 'lowest', 'top_20', 'top_50', 'active_30d', 'active_90d', 'rank_asc', 'rank_desc'];
+    private const VALID_POINTS_SORTS = ['default', 'highest', 'lowest', 'top_20', 'top_50', 'rank_top_10', 'rank_top_50', 'rank_top_100', 'active_30d', 'active_90d', 'rank_asc', 'rank_desc'];
 
     private const VALID_DATE_SORTS = ['desc', 'asc'];
 
@@ -397,6 +397,8 @@ class Index extends Component
         } elseif ($this->pointsSort === 'top_50') {
             $topIds = (clone $query)->orderByDesc('total_points')->limit(50)->pluck('id');
             $query->whereIn('id', $topIds)->orderByDesc('total_points');
+        } elseif ($this->rankTopLimit() !== null) {
+            $this->applyRankTopSort($query, (int) $this->rankTopLimit());
         } elseif (in_array($this->pointsSort, ['active_30d', 'active_90d'], true)) {
             $this->applyActiveMembersSort($query, (int) $this->activeMembersPeriodDays());
         } else {
@@ -408,6 +410,29 @@ class Index extends Component
         }
 
         return $query;
+    }
+
+    /**
+     * Keep the current filtered set's top N members by rank.
+     *
+     * Rank matches MemberRankingService: lifetime points DESC, then earlier
+     * registration, then lower id.
+     *
+     * @param  Builder<User>  $query
+     */
+    private function applyRankTopSort(Builder $query, int $limit): void
+    {
+        $topIds = (clone $query)
+            ->orderByDesc('lifetime_points')
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->limit($limit)
+            ->pluck('id');
+
+        $query->whereIn('id', $topIds)
+            ->orderByDesc('lifetime_points')
+            ->orderBy('created_at')
+            ->orderBy('id');
     }
 
     /**
@@ -440,6 +465,16 @@ class Index extends Component
         };
     }
 
+    public function rankTopLimit(): ?int
+    {
+        return match ($this->pointsSort) {
+            'rank_top_10' => 10,
+            'rank_top_50' => 50,
+            'rank_top_100' => 100,
+            default => null,
+        };
+    }
+
     /**
      * @param  array<string, mixed>  $extra
      * @return array<string, mixed>
@@ -464,6 +499,9 @@ class Index extends Component
         return match ($this->pointsSort) {
             'active_30d' => "top-30-day-active-members-{$stamp}.csv",
             'active_90d' => "top-90-day-active-members-{$stamp}.csv",
+            'rank_top_10' => "top-10-ranked-members-{$stamp}.csv",
+            'rank_top_50' => "top-50-ranked-members-{$stamp}.csv",
+            'rank_top_100' => "top-100-ranked-members-{$stamp}.csv",
             default => ($this->resolvedUserTypeFilter() === 'merchant_user' ? 'merchant-users-' : 'members-').$stamp.'.csv',
         };
     }

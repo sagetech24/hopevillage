@@ -263,6 +263,9 @@
                                 <option value="lowest">Sort by Points: Lowest to highest</option>
                                 <option value="rank_asc">Sort by Rank: Top rank first (#1)</option>
                                 <option value="rank_desc">Sort by Rank: Lowest rank first</option>
+                                <option value="rank_top_10">Sort by Rank: Top 10</option>
+                                <option value="rank_top_50">Sort by Rank: Top 50</option>
+                                <option value="rank_top_100">Sort by Rank: Top 100</option>
                                 <option value="top_20">Sort by Points: Top 20</option>
                                 <option value="top_50">Sort by Points: Top 50</option>
                                 <option value="active_30d">Top 30-day active members</option>
@@ -307,6 +310,10 @@
                     @if($this->activeMembersPeriodDays())
                         <p class="mt-3 text-sm text-gray-500">
                             Showing members with activity in the last {{ $this->activeMembersPeriodDays() }} days, ranked by activity count. Export uses this same list.
+                        </p>
+                    @elseif($this->rankTopLimit())
+                        <p class="mt-3 text-sm text-gray-500">
+                            Showing the top {{ $this->rankTopLimit() }} members by rank for the current filters. Rank uses lifetime points earned. Export uses this same list.
                         </p>
                     @endif
                 </div>
