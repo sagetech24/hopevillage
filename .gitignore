@@ -26,6 +26,6 @@ yarn-error.log
 /.zed
 /.cursor
 .DS_Store
-/.DS_Store
+**/.DS_Store
 
 /artisan-command-tools
