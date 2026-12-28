@@ -274,7 +274,7 @@
                                         <p class="text-gray-900">{{ $event->created_at->format('M d, Y') }}</p>
                                     </div>
                                 </div>
-                                <div class="flex justify-between items-center gap-2">
+                                <div class="flex flex-col gap-2">
                                     <div>
                                         <label class="text-sm font-medium text-gray-500">Status</label>
                                         <p>
