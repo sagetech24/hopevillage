@@ -52,6 +52,8 @@
 
             <!-- Main Content -->
             <div class="px-4 mt-10 relative z-10">
+                <x-member.annual-reset-banner />
+
                 {{-- <livewire:member.dashboard-ranking variant="list" wire:key="dashboard-ranking-list" /> --}}
 
                 <!-- Search Section -->

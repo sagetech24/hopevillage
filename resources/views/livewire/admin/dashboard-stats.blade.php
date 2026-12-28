@@ -70,7 +70,7 @@
             <div class="stat-title font-semibold">{{ __('Total Points Redeemed') }}</div>
             <div class="stat-value text-accent lg:text-3xl text-xl">{{ number_format($totalRedemptionPoints) }}</div>
             <div class="stat-desc">{{ __('Balance for redemption:') }}
-                <span class="font-bold">{{ number_format($totalPoints - $totalRedemptionPoints) }}</span>
+                <span class="font-bold">{{ number_format($activeWalletBalance) }}</span>
             </div>
         </div>
     </div>

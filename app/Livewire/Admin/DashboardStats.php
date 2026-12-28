@@ -22,8 +22,9 @@ class DashboardStats extends Component
         $pendingMerchantApplications = Merchant::where('is_active', false)->count();
         $totalMembers = User::where('user_type', 'member')->count();
         $totalMerchants = Merchant::count();
-        $totalPoints = PointLog::sum('points');
+        $totalPoints = (int) User::where('user_type', 'member')->sum('lifetime_points');
         $totalRedemptionPoints = $this->sumRedemptionPoints();
+        $activeWalletBalance = (int) User::where('user_type', 'member')->sum('total_points');
 
         $activeMembers30d = $this->countActiveMembers(30);
         $activeMembers90d = $this->countActiveMembers(90);
@@ -38,6 +39,7 @@ class DashboardStats extends Component
             'totalMerchants' => $totalMerchants,
             'totalPoints' => $totalPoints,
             'totalRedemptionPoints' => $totalRedemptionPoints,
+            'activeWalletBalance' => $activeWalletBalance,
             'activeMembers30d' => $activeMembers30d,
             'activeMembers90d' => $activeMembers90d,
         ]);

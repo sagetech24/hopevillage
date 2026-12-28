@@ -77,6 +77,8 @@
             @endif
 
             <!-- Anchor targets for bottom navigation -->
+            <x-member.annual-reset-banner />
+
             <div id="my-vouchers">
                 <div class="mb-4 flex items-end justify-between gap-3">
                     <div>
@@ -227,6 +229,7 @@
                             'member_claim_admin_voucher' => ['label' => 'Claim', 'bg' => 'bg-orange-100', 'text' => 'text-orange-600', 'border' => 'border-orange-200'],
                             'member_redeem_admin_voucher' => ['label' => 'Redeem', 'bg' => 'bg-blue-100', 'text' => 'text-blue-600', 'border' => 'border-blue-600'],
                             'admin_void_admin_voucher' => ['label' => 'Void', 'bg' => 'bg-gray-100', 'text' => 'text-gray-600', 'border' => 'border-gray-400'],
+                            'annual_points_reset' => ['label' => 'Annual Reset', 'bg' => 'bg-amber-50', 'text' => 'text-amber-700', 'border' => 'border-amber-400'],
                             default => ['label' => ucfirst(str_replace('_', ' ', $activityTypeName)), 'bg' => 'bg-gray-50', 'text' => 'text-gray-600', 'border' => 'border-gray-600'],
                         };
                     };

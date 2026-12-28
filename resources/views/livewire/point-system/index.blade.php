@@ -66,6 +66,91 @@
                     </div>
                 @endif
 
+                <!-- Annual Wallet Points Reset Panel -->
+                <div class="bg-white overflow-hidden shadow-md sm:rounded-lg p-6 md:mx-0 mx-4 mb-6 border border-gray-200">
+                    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h3 class="text-base font-semibold text-gray-800">
+                                    {{ __('Annual Wallet Points Reset') }}
+                                </h3>
+                                <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full {{ $annualResetEnabled ? 'bg-green-100 text-green-800 border border-green-300' : 'bg-gray-100 text-gray-600 border border-gray-300' }}">
+                                    {{ $annualResetEnabled ? __('Enabled') : __('Disabled') }}
+                                </span>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-1">
+                                {{ __('Automatically resets all members\' spendable wallet points to 0 every January 1 at 00:00') }} ({{ $annualResetTimezone }}).
+                                {{ __('Member rankings (lifetime points) and all historical records remain preserved.') }}
+                            </p>
+                            <p class="text-xs text-gray-600 mt-1.5 font-medium">
+                                {{ __('Next scheduled reset:') }}
+                                <span class="text-orange-600 font-semibold">{{ $nextAnnualResetAt->format('M j, Y \a\t g:i A') }} ({{ $annualResetTimezone }})</span>
+                            </p>
+                        </div>
+
+                        @if(auth()->user()?->can('can_enable_disable_point_system') || auth()->user()?->isSuperAdmin())
+                            <div class="shrink-0">
+                                <button
+                                    type="button"
+                                    wire:click="toggleAnnualReset"
+                                    wire:loading.attr="disabled"
+                                    class="px-4 py-2 text-xs font-semibold rounded-full transition cursor-pointer {{ $annualResetEnabled ? 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-300' : 'bg-orange-500 text-white hover:bg-orange-600' }}"
+                                >
+                                    <span wire:loading.remove wire:target="toggleAnnualReset">
+                                        {{ $annualResetEnabled ? __('Disable Auto-Reset') : __('Enable Auto-Reset') }}
+                                    </span>
+                                    <span wire:loading wire:target="toggleAnnualReset">{{ __('Saving...') }}</span>
+                                </button>
+                            </div>
+                        @endif
+                    </div>
+
+                    @if($annualResetRuns->isNotEmpty())
+                        <div class="mt-4 pt-4 border-t border-gray-100">
+                            <p class="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">
+                                {{ __('Recent Reset Runs') }}
+                            </p>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-xs text-left text-gray-600">
+                                    <thead>
+                                        <tr class="border-b border-gray-200 text-gray-500">
+                                            <th class="py-1.5 pr-4">{{ __('Year') }}</th>
+                                            <th class="py-1.5 pr-4">{{ __('Status') }}</th>
+                                            <th class="py-1.5 pr-4">{{ __('Members Reset') }}</th>
+                                            <th class="py-1.5 pr-4">{{ __('Points Expired') }}</th>
+                                            <th class="py-1.5 pr-4">{{ __('Trigger') }}</th>
+                                            <th class="py-1.5">{{ __('Completed At') }}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-gray-100">
+                                        @foreach($annualResetRuns as $run)
+                                            @php
+                                                $runBadge = match ($run->status) {
+                                                    'completed' => 'bg-green-100 text-green-700',
+                                                    'failed' => 'bg-red-100 text-red-700',
+                                                    default => 'bg-yellow-100 text-yellow-800',
+                                                };
+                                            @endphp
+                                            <tr>
+                                                <td class="py-2 pr-4 font-semibold text-gray-800">{{ $run->reset_year }}</td>
+                                                <td class="py-2 pr-4">
+                                                    <span class="px-2 py-0.5 rounded-full font-semibold capitalize {{ $runBadge }}">
+                                                        {{ $run->status }}
+                                                    </span>
+                                                </td>
+                                                <td class="py-2 pr-4">{{ number_format($run->members_reset_count) }}</td>
+                                                <td class="py-2 pr-4">{{ number_format($run->total_points_expired) }}</td>
+                                                <td class="py-2 pr-4 capitalize">{{ $run->triggered_by }}</td>
+                                                <td class="py-2">{{ $run->completed_at?->timezone($annualResetTimezone)->format('M j, Y g:i A') ?? '—' }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    @endif
+                </div>
+
                 <!-- Search and Filter -->
                 <div class="bg-white overflow-hidden shadow-md sm:rounded-lg p-6 md:mx-0 mx-4 mb-6">
                     <div class="grid grid-cols-1 md:grid-cols-4 gap-3">

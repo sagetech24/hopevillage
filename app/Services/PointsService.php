@@ -9,6 +9,7 @@ use App\Models\Location;
 use App\Models\MemberActivity;
 use App\Models\PointLog;
 use App\Models\PointSystemConfig;
+use App\Models\PointWalletResetRun;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\Voucher;
@@ -44,6 +45,8 @@ class PointsService
 
     public const ACTIVITY_MARKETPLACE_REFUND = 'marketplace_refund';
 
+    public const ACTIVITY_ANNUAL_POINTS_RESET = 'annual_points_reset';
+
     /**
      * Activity types that move points in/out of the wallet because of redemptions
      * (spend, refunds and voids). They do not count toward lifetime points
@@ -56,6 +59,17 @@ class PointsService
         self::ACTIVITY_MARKETPLACE_REDEEM,
         self::ACTIVITY_MARKETPLACE_REFUND,
         self::ACTIVITY_ADMIN_VOUCHER_VOID,
+    ];
+
+    /**
+     * Activity types whose point movements must never alter `users.lifetime_points`
+     * (wallet redemptions/refunds plus the annual wallet balance reset).
+     *
+     * @var list<string>
+     */
+    public const NON_LIFETIME_ACTIVITY_TYPES = [
+        ...self::REDEMPTION_ACTIVITY_TYPES,
+        self::ACTIVITY_ANNUAL_POINTS_RESET,
     ];
 
     // Fallback points (used only if no admin configuration exists)
@@ -606,19 +620,18 @@ class PointsService
 
     /**
      * Resolve how many points to refund when voiding an admin voucher assignment.
-     * Uses the original claim PointLog when present; awards (0-point) refund nothing.
+     * Uses the original claim PointLog when present; awards (0-point) and claims
+     * predating the latest completed annual wallet reset refund nothing.
      */
     public function resolveAdminVoucherRefundAmount(User $member, AdminVoucher $adminVoucher): int
     {
-        $claimLog = PointLog::query()
-            ->where('user_id', $member->id)
-            ->where('points', '<', 0)
-            ->where('description', 'like', '%'.$adminVoucher->voucher_code.'%')
-            ->whereHas('activityType', fn ($q) => $q->where('name', self::ACTIVITY_ADMIN_VOUCHER_CLAIM))
-            ->orderByDesc('id')
-            ->first();
+        $claimLog = $this->findAdminVoucherClaimLog($member, $adminVoucher);
 
         if (! $claimLog) {
+            return 0;
+        }
+
+        if ($this->isTimestampBeforeLatestAnnualReset($claimLog->awarded_at ?? $claimLog->created_at)) {
             return 0;
         }
 
@@ -636,6 +649,28 @@ class PointsService
         return abs((int) $claimLog->points);
     }
 
+    private function findAdminVoucherClaimLog(User $member, AdminVoucher $adminVoucher): ?PointLog
+    {
+        return PointLog::query()
+            ->where('user_id', $member->id)
+            ->where('points', '<', 0)
+            ->where('description', 'like', '%'.$adminVoucher->voucher_code.'%')
+            ->whereHas('activityType', fn ($q) => $q->where('name', self::ACTIVITY_ADMIN_VOUCHER_CLAIM))
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    private function isTimestampBeforeLatestAnnualReset(?\Illuminate\Support\Carbon $timestamp): bool
+    {
+        if (! $timestamp) {
+            return false;
+        }
+
+        $latestResetAt = PointWalletResetRun::latestCompletedStartedAt();
+
+        return $latestResetAt !== null && $timestamp->lt($latestResetAt);
+    }
+
     /**
      * Credit refund (when claim was paid) and always write a void audit PointLog.
      * Caller must wrap in {@see DB::transaction}.
@@ -649,6 +684,10 @@ class PointsService
         string $previousStatus,
         ?string $reason = null,
     ): int {
+        $claimLog = $this->findAdminVoucherClaimLog($member, $adminVoucher);
+        $expiredByAnnualReset = $claimLog !== null
+            && $this->isTimestampBeforeLatestAnnualReset($claimLog->awarded_at ?? $claimLog->created_at);
+
         $refund = $this->resolveAdminVoucherRefundAmount($member, $adminVoucher);
 
         $description = sprintf(
@@ -662,6 +701,10 @@ class PointsService
             $member->id,
             $refund,
         );
+
+        if ($expiredByAnnualReset) {
+            $description .= ' (Prior-year points expired on annual reset; 0 pts refunded)';
+        }
 
         if ($reason) {
             $description .= ' — '.$reason;
@@ -827,6 +870,7 @@ class PointsService
             self::ACTIVITY_ADMIN_VOUCHER_REDEEM => 'Member redeemed admin voucher at merchant',
             self::ACTIVITY_VOUCHER_CLAIM => 'Member claimed voucher',
             self::ACTIVITY_VOUCHER_REDEEM => 'Member redeemed voucher',
+            self::ACTIVITY_ANNUAL_POINTS_RESET => 'Annual wallet points reset',
         ];
 
         if (isset($createdOnDemand[$activityName])) {

@@ -27,7 +27,7 @@ class PointLog extends Model
     protected static function booted(): void
     {
         // Keep users.lifetime_points (ranking) in sync: every point movement counts
-        // except wallet spend/refunds from redemptions (marketplace, admin vouchers).
+        // except wallet spend/refunds from redemptions and annual wallet resets.
         static::created(function (PointLog $log) {
             if ((int) $log->points === 0 || ! $log->user_id) {
                 return;
@@ -37,7 +37,7 @@ class PointLog extends Model
                 ->whereKey($log->activity_type_id)
                 ->value('name');
 
-            if (in_array($activityName, PointsService::REDEMPTION_ACTIVITY_TYPES, true)) {
+            if (in_array($activityName, PointsService::NON_LIFETIME_ACTIVITY_TYPES, true)) {
                 return;
             }
 

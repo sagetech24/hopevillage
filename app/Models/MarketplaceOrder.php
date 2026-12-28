@@ -202,6 +202,18 @@ class MarketplaceOrder extends Model
         $this->refresh();
     }
 
+    public function isRefundExpiredByAnnualReset(): bool
+    {
+        $latestResetAt = PointWalletResetRun::latestCompletedStartedAt();
+        if (! $latestResetAt) {
+            return false;
+        }
+
+        $spentAt = $this->submitted_at ?? $this->created_at;
+
+        return $spentAt !== null && $spentAt->lt($latestResetAt);
+    }
+
     public function cancelByAdmin(User $admin, ?string $notes = null): void
     {
         DB::transaction(function () use ($admin, $notes) {
@@ -212,7 +224,8 @@ class MarketplaceOrder extends Model
             }
 
             $user = User::query()->whereKey($order->user_id)->lockForUpdate()->firstOrFail();
-            $refund = (int) $order->points_total;
+            $expiredByReset = $order->isRefundExpiredByAnnualReset();
+            $refund = $expiredByReset ? 0 : (int) $order->points_total;
 
             if ($refund > 0) {
                 app(PointsService::class)->creditPointsWithinTransaction(
@@ -225,10 +238,16 @@ class MarketplaceOrder extends Model
                 );
             }
 
+            $finalNotes = $notes;
+            if ($expiredByReset) {
+                $expiryNote = 'Prior-year points expired on annual reset; 0 pts refunded';
+                $finalNotes = trim(($finalNotes ? $finalNotes.' | ' : '').$expiryNote);
+            }
+
             $order->update([
                 'status' => self::STATUS_CANCELLED,
                 'fulfilled_by' => $admin->id,
-                'notes' => $notes,
+                'notes' => $finalNotes,
             ]);
         });
 
@@ -236,7 +255,7 @@ class MarketplaceOrder extends Model
     }
 
     /**
-     * Void a fulfilled order: restore stock, credit points back, mark as voided.
+     * Void a fulfilled order: restore stock, credit points back (unless prior-year points expired), mark as voided.
      */
     public function voidByAdmin(User $admin, ?string $notes = null): void
     {
@@ -248,7 +267,8 @@ class MarketplaceOrder extends Model
             }
 
             $user = User::query()->whereKey($order->user_id)->lockForUpdate()->firstOrFail();
-            $refund = (int) $order->points_total;
+            $expiredByReset = $order->isRefundExpiredByAnnualReset();
+            $refund = $expiredByReset ? 0 : (int) $order->points_total;
 
             if ($refund > 0) {
                 app(PointsService::class)->creditPointsWithinTransaction(
@@ -261,10 +281,16 @@ class MarketplaceOrder extends Model
                 );
             }
 
+            $finalNotes = $notes ?? 'Voided by admin';
+            if ($expiredByReset) {
+                $expiryNote = 'Prior-year points expired on annual reset; 0 pts refunded';
+                $finalNotes = trim($finalNotes.' | '.$expiryNote);
+            }
+
             $order->update([
                 'status' => self::STATUS_VOIDED,
                 'fulfilled_by' => $admin->id,
-                'notes' => $notes ?? 'Voided by admin',
+                'notes' => $finalNotes,
             ]);
         });
 

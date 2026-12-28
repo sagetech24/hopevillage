@@ -4,7 +4,9 @@ namespace App\Livewire\PointSystem;
 
 use App\Models\ActivityType;
 use App\Models\PointSystemConfig;
+use App\Models\PointWalletResetRun;
 use App\Models\Setting;
+use App\Services\AnnualPointsResetService;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -17,15 +19,39 @@ class Index extends Component
     public $activityTypeFilter = '';
     public $showMessage = false;
     public $pointSystemEnabled = true;
+    public bool $annualResetEnabled = true;
 
     protected $paginationTheme = 'tailwind';
-    
+
     protected $listeners = ['point-system-toggled' => 'updatePointSystemState'];
 
     public function mount()
     {
         $this->showMessage = session()->has('message');
         $this->pointSystemEnabled = (bool) Setting::get('point_system_enabled', true);
+        $this->annualResetEnabled = app(AnnualPointsResetService::class)->isEnabled();
+    }
+
+    public function toggleAnnualReset(): void
+    {
+        $user = auth()->user();
+        if (! $user || (! $user->can('can_enable_disable_point_system') && ! $user->isSuperAdmin())) {
+            abort(403, 'Unauthorized.');
+        }
+
+        $this->annualResetEnabled = ! $this->annualResetEnabled;
+        Setting::set(
+            AnnualPointsResetService::SETTING_ENABLED_KEY,
+            $this->annualResetEnabled ? '1' : '0',
+        );
+
+        session()->flash(
+            'message',
+            $this->annualResetEnabled
+                ? 'Annual wallet points reset enabled (runs every Jan 1 at 00:00 SGT).'
+                : 'Annual wallet points reset disabled.',
+        );
+        $this->showMessage = true;
     }
 
     public function updatePointSystemState($enabled)
@@ -89,10 +115,18 @@ class Index extends Component
 
         $configs = $query->orderBy('created_at', 'desc')->paginate(10);
         $activityTypes = ActivityType::orderBy('name')->get();
+        $resetService = app(AnnualPointsResetService::class);
+        $annualResetRuns = PointWalletResetRun::query()
+            ->orderByDesc('reset_year')
+            ->limit(5)
+            ->get();
 
         return view('livewire.point-system.index', [
             'configs' => $configs,
             'activityTypes' => $activityTypes,
+            'nextAnnualResetAt' => $resetService->nextScheduledResetAt(),
+            'annualResetTimezone' => $resetService->timezone(),
+            'annualResetRuns' => $annualResetRuns,
         ])->layout('layouts.app');
     }
 }

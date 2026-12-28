@@ -3,6 +3,10 @@
         <span class="text-xs text-white bg-gray-500 px-3 py-1 tracking-wider rounded-full">
             Void audit
         </span>
+    @elseif($memberActivity->activityType?->name === \App\Services\PointsService::ACTIVITY_ANNUAL_POINTS_RESET)
+        <span class="text-xs text-amber-800 bg-amber-100 border border-amber-300 px-3 py-1 tracking-wider rounded-full">
+            System reset
+        </span>
     @elseif(($memberActivity->metadata['status'] ?? null) === 'void')
         <button
             title="Undo void"

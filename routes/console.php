@@ -3,6 +3,14 @@
 use App\Services\MailCheckService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('points:annual-reset --scheduled')
+    ->cron('0 0 1-3 1 *')
+    ->timezone((string) config('points.annual_reset_timezone', 'Asia/Singapore'))
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->runInBackground();
 
 Artisan::command('mail:check', function () {
     $result = app(MailCheckService::class)->checkAndLog();

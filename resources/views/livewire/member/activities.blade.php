@@ -72,13 +72,16 @@
                             @php
                                 $isVoid = ($activity->metadata['status'] ?? null) === 'void';
                                 $typeName = $activity->activityType->name ?? '';
-                                $typeLabel = $typeName === 'marketplace_redeem'
-                                    ? 'Marketplace Purchase'
-                                    : ($activity->activityType->description ?: str_replace('_', ' ', $typeName ?: 'Activity'));
+                                $typeLabel = match ($typeName) {
+                                    'marketplace_redeem' => 'Marketplace Purchase',
+                                    'annual_points_reset' => 'Annual Points Reset',
+                                    default => $activity->activityType->description ?: str_replace('_', ' ', $typeName ?: 'Activity'),
+                                };
                                 $points = $activity->pointLog?->points;
                                 $voucherCode = $activity->metadata['voucher_code'] ?? null;
                                 $theme = match (true) {
                                     $isVoid => 'void',
+                                    $typeName === 'annual_points_reset' => 'reset',
                                     in_array($typeName, ['member_entry_location'], true) => 'entry',
                                     in_array($typeName, ['member_join_event', 'member_attend_event'], true) => 'event',
                                     in_array($typeName, ['member_claim_voucher', 'member_claim_admin_voucher', 'member_redeem_voucher', 'member_redeem_admin_voucher', 'admin_award_admin_voucher'], true) => 'voucher',
@@ -90,6 +93,7 @@
                                 };
                                 $dotClass = match ($theme) {
                                     'void' => 'bg-gray-300 text-gray-600 ring-gray-100',
+                                    'reset' => 'bg-amber-500 text-white ring-amber-100',
                                     'entry' => 'bg-emerald-500 text-white ring-emerald-100',
                                     'event' => 'bg-blue-500 text-white ring-blue-100',
                                     'voucher' => 'bg-orange-500 text-white ring-orange-100',
@@ -101,6 +105,7 @@
                                 };
                                 $badgeClass = match ($theme) {
                                     'void' => 'bg-gray-100 text-gray-500',
+                                    'reset' => 'bg-amber-50 text-amber-700',
                                     'entry' => 'bg-emerald-50 text-emerald-700',
                                     'event' => 'bg-blue-50 text-blue-700',
                                     'voucher' => 'bg-orange-50 text-orange-700',
@@ -137,6 +142,10 @@
                                     @elseif($theme === 'check')
                                         <svg xmlns="http://www.w3.org/2000/svg" class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                                        </svg>
+                                    @elseif($theme === 'reset')
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
                                         </svg>
                                     @elseif($theme === 'refund' || $theme === 'void')
                                         <svg xmlns="http://www.w3.org/2000/svg" class="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">

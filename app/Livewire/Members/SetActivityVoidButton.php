@@ -7,6 +7,7 @@ use App\Models\EventRegistration;
 use App\Models\MarketplaceOrder;
 use App\Models\MemberActivity;
 use App\Models\PointLog;
+use App\Models\PointWalletResetRun;
 use App\Models\User;
 use App\Services\AdminVoucherVoidService;
 use App\Services\PointsService;
@@ -38,7 +39,10 @@ class SetActivityVoidButton extends Component
             return;
         }
 
-        if ($this->memberActivity->activityType?->name === PointsService::ACTIVITY_ADMIN_VOUCHER_VOID) {
+        if (in_array($this->memberActivity->activityType?->name, [
+            PointsService::ACTIVITY_ADMIN_VOUCHER_VOID,
+            PointsService::ACTIVITY_ANNUAL_POINTS_RESET,
+        ], true)) {
             return;
         }
 
@@ -223,7 +227,10 @@ class SetActivityVoidButton extends Component
             return;
         }
 
-        if ($this->memberActivity->activityType?->name === PointsService::ACTIVITY_ADMIN_VOUCHER_VOID) {
+        if (in_array($this->memberActivity->activityType?->name, [
+            PointsService::ACTIVITY_ADMIN_VOUCHER_VOID,
+            PointsService::ACTIVITY_ANNUAL_POINTS_RESET,
+        ], true)) {
             return;
         }
 
@@ -364,7 +371,8 @@ class SetActivityVoidButton extends Component
             : null;
 
         if ($order && $order->status === MarketplaceOrder::STATUS_FULFILLED) {
-            $credited = (int) $order->points_total;
+            $expiredByReset = $order->isRefundExpiredByAnnualReset();
+            $credited = $expiredByReset ? 0 : (int) $order->points_total;
             $order->voidByAdmin(
                 $admin,
                 'Voided via member activity #'.$this->memberActivity->id.' (trx: '.$randomCode.')',
@@ -376,6 +384,7 @@ class SetActivityVoidButton extends Component
                 'marketplace_order_id' => $order->id,
                 'user_id' => $user->id,
                 'points_credited' => $credited,
+                'expired_by_annual_reset' => $expiredByReset,
                 'trx_code' => $randomCode,
             ]);
 
@@ -388,6 +397,12 @@ class SetActivityVoidButton extends Component
             $pointsToCredit = abs((int) $pointLog->points);
         } elseif (! empty($meta['points_total'])) {
             $pointsToCredit = (int) $meta['points_total'];
+        }
+
+        $latestResetAt = PointWalletResetRun::latestCompletedStartedAt();
+        $spentAt = $pointLog?->awarded_at ?? $this->memberActivity->activity_time ?? $this->memberActivity->created_at;
+        if ($latestResetAt && $spentAt && $spentAt->lt($latestResetAt)) {
+            $pointsToCredit = 0;
         }
 
         if ($pointsToCredit > 0) {

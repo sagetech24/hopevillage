@@ -28,7 +28,9 @@
                                 $received = (int) ($member->lifetime_points ?? 0);
                                 $wallet = (int) ($member->total_points ?? 0);
                                 // Net spent on marketplace/admin vouchers (refunds already netted out).
-                                $redeemed = max(0, $received - $wallet);
+                                $redeemed = (int) ($redeemedByUser[$member->id] ?? 0);
+                                // Points expired during annual wallet reset(s).
+                                $expired = (int) ($expiredByUser[$member->id] ?? 0);
                             @endphp
                             <td class="align-top">
                                 <p class="bg-gray-500 text-white px-2 py-1.5 flex items-center justify-center text-sm rounded-full">{{ $rank }}</p>
@@ -40,6 +42,9 @@
                                 <div class="text-sm font-semibold text-gray-800">{{ number_format($wallet) }}</div>
                                 <span class="block text-xs font-normal text-gray-500 whitespace-nowrap" title="Total points ever received. Used for ranking.">Received: {{ number_format($received) }}</span>
                                 <span class="block text-xs font-normal text-gray-500 whitespace-nowrap" title="Points spent on marketplace items and admin vouchers (net of refunds).">Redeemed: {{ number_format($redeemed) }}</span>
+                                @if($expired > 0)
+                                    <span class="block text-xs font-normal text-gray-500 whitespace-nowrap" title="Points expired during annual wallet reset.">Expired: {{ number_format($expired) }}</span>
+                                @endif
                             </td>
                         </tr>
                     @empty
