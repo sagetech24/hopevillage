@@ -1,22 +1,20 @@
 <div>
     @can('point-system.view')
         <x-slot name="header">
-            <div class="max-w-5xl mx-auto sm:px-6 lg:px-8">
-                <div class="flex justify-between items-center flex-wrap gap-4">
-                    <h2 class="font-semibold md:text-xl text-2xl text-gray-800 leading-tight">
-                        {{ __('Point System Management') }}
-                    </h2>
-                    @can('can_enable_disable_point_system')
-                        <div class="flex items-center gap-4">
-                            <livewire:point-system.toggle />
-                        </div>
-                    @endcan
-                </div>
+            <div class="flex items-center justify-between w-full max-w-6xl mx-auto">
+                <h2 class="font-semibold md:text-xl text-2xl text-gray-800 leading-tight">
+                    {{ __('Point System Management') }}
+                </h2>
+                @can('can_enable_disable_point_system')
+                    <div class="flex items-center gap-4">
+                        <livewire:point-system.toggle />
+                    </div>
+                @endcan
             </div>
         </x-slot>
 
-        <div class="py-12">
-            <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 @if(!$pointSystemEnabled) opacity-90 pointer-events-none relative @endif" wire:key="point-system-content-{{ $pointSystemEnabled }}">
+        <div class="pt-14 pb-24 px-4 sm:px-6 lg:px-8">
+            <div class="max-w-6xl mx-auto @if(!$pointSystemEnabled) opacity-90 pointer-events-none relative @endif" wire:key="point-system-content-{{ $pointSystemEnabled }}">
                 @if(!$pointSystemEnabled)
                     <div class="absolute inset-0 z-50 flex items-center justify-center bg-gray-100/70 rounded-lg">
                         <div class="bg-white border-2 border-gray-300 rounded-lg px-6 py-4 shadow-lg">
