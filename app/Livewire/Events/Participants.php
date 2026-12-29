@@ -94,7 +94,8 @@ class Participants extends Component
 
             fputcsv($handle, [
                 'name',
-                'whatsapp_number',
+                'fin',
+                'contact_number',
                 'event_name',
                 'access_type',
                 'status',
@@ -104,6 +105,7 @@ class Participants extends Component
             foreach ($attendedRegistrations as $registration) {
                 fputcsv($handle, [
                     $registration->user?->name ?? '',
+                    substr((string) $registration->user?->fin, -4),
                     $registration->user?->whatsapp_number ?? '',
                     $this->event->title ?? '',
                     $accessTypesByUserId[$registration->user_id] ?? '',

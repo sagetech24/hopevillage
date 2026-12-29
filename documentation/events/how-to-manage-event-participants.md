@@ -19,7 +19,7 @@ Use this guide to review who joined or attended an event, filter the list, and e
    - Sort by **Access Type** or **Attended Date** using the column headers.
 5. Review each row for the member, access type, attended date, and status.
 6. To download attended members, click **Export as CSV**.
-   - The file includes name, WhatsApp number, event name, access type, status, and date/time.
+   - The file includes name, FIN (last 4 characters), contact number, event name, access type, status, and date/time.
    - Export always uses attended registrations.
 
 ## Tips
