@@ -15,7 +15,7 @@
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.9",
         "league/commonmark": "^2.7",
-        "livewire/livewire": "^3.6.4",
+        "livewire/livewire": "^3.8.12",
         "spatie/laravel-backup": "^9.3",
         "spatie/laravel-medialibrary": "^11.17",
         "spatie/laravel-permission": "^6.25",
