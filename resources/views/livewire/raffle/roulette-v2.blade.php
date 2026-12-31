@@ -483,23 +483,23 @@
                             {{-- {{ $winnerData['place'] ?? '' }}{{ isset($winnerData['place']) && $winnerData['place'] == 1 ? 'st' : (isset($winnerData['place']) && $winnerData['place'] == 2 ? 'nd' : (isset($winnerData['place']) && $winnerData['place'] == 3 ? 'rd' : 'th')) }} Place --}}
                         </p>
                         
-                        <p class="text-xl text-gray-600 mb-3">The winner is:</p>
-                        <p class="text-8xl max-w-2xl mx-auto font-bold text-slate-800 break-all px-4 mb-6">
+                        {{-- <p class="text-xl text-gray-600 mb-3">The winner is:</p> --}}
+                        <p class="text-7xl max-w-2xl mx-auto font-bold text-slate-800 break-all px-4 mb-6">
                             {{ $member['name'] ?? $winnerData['value'] }}
                         </p>
                         
                         @if($member)
                             <div class="mt-6 p-4 bg-gray-50 rounded-lg text-left">
                                 <div class="space-y-2 text-sm max-w-2xl mx-auto">
-                                    <h4 class="font-bold text-gray-900 mb-3 text-sm">Member Details:</h4>
+                                    {{-- <h4 class="font-bold text-gray-900 mb-3 text-sm">Member Details:</h4> --}}
                                     <div class="flex justify-between">
-                                        <span class="text-gray-600 font-medium">Name:</span>
-                                        <span class="text-gray-900 text-lg font-semibold">{{ $member['name'] ?? 'N/A' }}</span>
+                                        <span class="text-gray-600 text-2xl font-medium">Name:</span>
+                                        <span class="text-gray-900 text-2xl font-semibold break-all">{{ $member['name'] ?? 'N/A' }}</span>
                                     </div>
                                     @if(isset($member['email']) && $member['email'])
                                         <div class="flex justify-between">
-                                            <span class="text-gray-600 font-medium">Email:</span>
-                                            <span class="text-gray-900">{{ $member['email'] }}</span>
+                                            <span class="text-gray-600 text-2xl font-medium">Email:</span>
+                                            <span class="text-gray-900 text-2xl font-semibold">{{ $member['email'] }}</span>
                                         </div>
                                     @endif
                                     {{-- @if(isset($member['whatsapp_number']) && $member['whatsapp_number'])
@@ -510,14 +510,14 @@
                                     @endif --}}
                                     @if(isset($member['fin']) && $member['fin'])
                                         <div class="flex justify-between">
-                                            <span class="text-gray-600 font-medium">FIN/NIRC:</span>
-                                            <span class="text-gray-900 font-mono">{{ $member['fin'] }}</span>
+                                            <span class="text-gray-600 text-2xl font-medium">FIN/NIRC: (last 4 digits)</span>
+                                            <span class="text-gray-900 font-mono text-2xl font-semibold">{{ $member['fin'] }}</span>
                                         </div>
                                     @endif
                                     @if(isset($member['qr_code']) && $member['qr_code'])
                                         <div class="flex justify-between">
-                                            <span class="text-gray-600 font-medium">QR Code:</span>
-                                            <span class="text-gray-900 font-mono">{{ $member['qr_code'] }}</span>
+                                            <span class="text-gray-600 text-2xl font-medium">Member Code:</span>
+                                            <span class="text-gray-900 font-mono text-2xl font-semibold">{{ $member['qr_code'] }}</span>
                                         </div>
                                     @endif
                                 </div>
