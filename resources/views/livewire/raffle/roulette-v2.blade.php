@@ -114,6 +114,26 @@
                                                 @endforeach
                                             </div>
                                         </div>
+                                        <div
+                                            class="mt-4"
+                                            wire:key="raffle-exclude-controls-{{ $selectedEventId }}"
+                                            x-data="hopeVillageRaffleExcludeMembers($wire)"
+                                            x-init="load()"
+                                            @raffle-excluded-members-refresh.window="load()"
+                                        >
+                                            <button
+                                                type="button"
+                                                @click="window.dispatchEvent(new CustomEvent('open-exclude-members-modal'))"
+                                                x-bind:disabled="isSpinning"
+                                                class="w-full rounded-full border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                            >
+                                                Exclude members
+                                                <span x-show="excluded.length > 0" x-text="'(' + excluded.length + ')'"></span>
+                                            </button>
+                                            <p class="text-xs text-gray-500 mt-2">
+                                                Keep selected attendees, such as a test account, out of this event draw. Saved in this browser until event end.
+                                            </p>
+                                        </div>
                                     @endif
                                 @endif
         
@@ -243,7 +263,7 @@
 
                                 <p class="mt-6 text-xs text-gray-500 text-center max-w-xl mx-auto">
                                     Tip: For "Event attendees", only registrations with status <span class="font-mono">attended</span> are included.
-                                    Confirmed winners are stored in this browser and excluded from later draws for this event until <span class="font-semibold">event end</span>.
+                                    Confirmed winners and excluded members are stored in this browser and kept out of later draws for this event until <span class="font-semibold">event end</span>.
                                 </p>
                             </div>
                         @else
@@ -260,6 +280,52 @@
                         @endif
 
                         @if($source === 'event_attendees' && $selectedEventId)
+                            <div
+                                class="mt-6"
+                                wire:key="stored-raffle-excluded-{{ $selectedEventId }}"
+                                x-data="hopeVillageRaffleExcludeMembers($wire)"
+                                x-init="load()"
+                                @raffle-excluded-members-refresh.window="load()"
+                            >
+                                <div class="bg-white shadow-md rounded-lg p-6" x-show="excluded.length > 0">
+                                    <div class="flex items-center justify-between gap-3">
+                                        <h3 class="text-lg font-bold text-gray-900">
+                                            Excluded members (<span x-text="excluded.length"></span>)
+                                        </h3>
+                                            <button
+                                                type="button"
+                                                @click="window.dispatchEvent(new CustomEvent('open-exclude-members-modal'))"
+                                                x-bind:disabled="isSpinning"
+                                                class="text-sm text-gray-700 hover:text-gray-900 transition-all duration-300 cursor-pointer bg-gray-50 border border-gray-200 px-2 py-1 rounded-lg disabled:opacity-50"
+                                            >
+                                                Manage
+                                            </button>
+                                    </div>
+                                    <p class="text-xs text-gray-500 mt-2 mb-4">
+                                        These attendees are kept out of the wheel in this browser until event end or site data is cleared.
+                                    </p>
+                                    <div class="space-y-2 text-xs">
+                                        <template x-for="row in excluded" :key="row.qr_code">
+                                            <div class="flex items-start justify-between gap-3 border-b border-gray-200 pb-2">
+                                                <div class="min-w-0">
+                                                    <div class="text-gray-900 text-sm font-semibold" x-text="row.name || 'Member'"></div>
+                                                    <div class="text-gray-600 font-mono break-all" x-text="row.qr_code"></div>
+                                                    <div class="text-gray-500" x-show="row.email" x-text="row.email"></div>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    @click="remove(row.qr_code)"
+                                                    x-bind:disabled="isSpinning"
+                                                    class="shrink-0 text-xs text-red-600 hover:text-red-800 disabled:opacity-50"
+                                                >
+                                                    Remove
+                                                </button>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+
                             <div
                                 class="mt-6"
                                 wire:key="stored-raffle-winners-{{ $selectedEventId }}"
@@ -288,10 +354,11 @@
 
                                         // Clear the current session wheel exclusions too.
                                         $wire.clearWinners();
-                                        $wire.syncPersistedExcludedFromClient([]);
+                                        hopeVillageSyncExcludedFromLocalStorage($wire);
 
                                         this.items = [];
                                         hopeVillageRaffleStoredWinnersRefresh();
+                                        hopeVillageRaffleExcludedMembersRefresh();
                                     }
                                 }"
                                 x-init="load()"
@@ -557,6 +624,88 @@
                 <button>close</button>
             </form>
         </dialog>
+
+        @if($source === 'event_attendees' && $selectedEventId)
+            <dialog
+                id="exclude-members-modal"
+                class="modal"
+                wire:ignore
+                wire:key="exclude-members-modal-{{ $selectedEventId }}"
+                x-data="hopeVillageRaffleExcludeMembers($wire)"
+                x-init="load()"
+                @open-exclude-members-modal.window="openModal()"
+                @raffle-excluded-members-refresh.window="load()"
+            >
+                <div class="modal-box bg-white rounded-lg max-w-2xl w-full">
+                    <div class="flex items-start justify-between gap-3 mb-4">
+                        <div>
+                            <h3 class="font-bold text-xl text-gray-900">Exclude members</h3>
+                            <p class="text-xs text-gray-500 mt-1">
+                                Search attended members of this event. Excluded members stay out of the lucky draw in this browser until the event ends.
+                            </p>
+                        </div>
+                        <button type="button" class="text-gray-500 hover:text-gray-800 text-sm" @click="closeModal()">Close</button>
+                    </div>
+
+                    <label class="text-xs font-semibold text-gray-600">Search attendees</label>
+                    <input
+                        type="search"
+                        x-model="query"
+                        @input.debounce.300ms="search()"
+                        placeholder="Name, QR code, email, or FIN"
+                        class="mt-1 w-full rounded-lg border-gray-300 text-gray-800 focus:border-orange-500 focus:ring-orange-500"
+                    >
+
+                    <div class="mt-3 max-h-48 overflow-y-auto border border-gray-200 rounded-lg" x-show="query.trim() !== ''">
+                        <p class="px-3 py-2 text-xs text-gray-500" x-show="searching">Searching...</p>
+                        <p class="px-3 py-2 text-xs text-gray-500" x-show="!searching && results.length === 0">No matching attendees.</p>
+                        <template x-for="row in results" :key="row.qr_code">
+                            <div class="flex items-center justify-between gap-3 px-3 py-2 border-b border-gray-100 last:border-b-0">
+                                <div class="min-w-0">
+                                    <div class="text-sm font-semibold text-gray-900" x-text="row.name || 'Member'"></div>
+                                    <div class="text-xs text-gray-600 font-mono break-all" x-text="row.qr_code"></div>
+                                    <div class="text-xs text-gray-500" x-show="row.email" x-text="row.email"></div>
+                                </div>
+                                <button
+                                    type="button"
+                                    class="shrink-0 rounded-full bg-orange-500 px-3 py-1 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
+                                    x-bind:disabled="isExcluded(row.qr_code)"
+                                    @click="exclude(row)"
+                                    x-text="isExcluded(row.qr_code) ? 'Excluded' : 'Exclude'"
+                                ></button>
+                            </div>
+                        </template>
+                    </div>
+
+                    <div class="mt-5">
+                        <h4 class="text-sm font-bold text-gray-900 mb-2">
+                            Currently excluded (<span x-text="excluded.length"></span>)
+                        </h4>
+                        <p class="text-xs text-gray-500" x-show="excluded.length === 0">No members excluded yet.</p>
+                        <div class="space-y-2 max-h-48 overflow-y-auto" x-show="excluded.length > 0">
+                            <template x-for="row in excluded" :key="'excluded-' + row.qr_code">
+                                <div class="flex items-center justify-between gap-3 border border-gray-200 rounded-lg px-3 py-2">
+                                    <div class="min-w-0">
+                                        <div class="text-sm font-semibold text-gray-900" x-text="row.name || 'Member'"></div>
+                                        <div class="text-xs text-gray-600 font-mono break-all" x-text="row.qr_code"></div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        class="shrink-0 text-xs font-semibold text-red-600 hover:text-red-800 disabled:opacity-50"
+                                        @click="remove(row.qr_code)"
+                                    >
+                                        Remove
+                                    </button>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+                <form method="dialog" class="modal-backdrop">
+                    <button>close</button>
+                </form>
+            </dialog>
+        @endif
     @else
         @php abort(403, 'Unauthorized.'); @endphp
     @endcan
@@ -565,6 +714,19 @@
 <script>
     function hopeVillageRaffleStorageKey(eventId) {
         return 'hopevillage_event_raffle_winners_' + eventId;
+    }
+
+    function hopeVillageRaffleExcludedMembersStorageKey(eventId) {
+        return 'hopevillage_event_raffle_excluded_members_' + eventId;
+    }
+
+    function hopeVillageStorageIsExpired(eventEndValue) {
+        const eventEnd = eventEndValue ? new Date(eventEndValue) : null;
+        return Boolean(eventEnd && !isNaN(eventEnd.getTime()) && Date.now() > eventEnd.getTime());
+    }
+
+    function hopeVillageNormalizeQr(qrCode) {
+        return String(qrCode || '').toUpperCase().trim();
     }
 
     /** @returns {Array<{winner:number,name:string,qr_code:string,whatsapp_number:string,email_address:string}>} */
@@ -593,41 +755,230 @@
         window.dispatchEvent(new CustomEvent('raffle-stored-winners-refresh'));
     }
 
-    function hopeVillageSyncExcludedFromLocalStorage($wire) {
-        const eventId = $wire.selectedEventId;
+    function hopeVillageRaffleExcludedMembersRefresh() {
+        window.dispatchEvent(new CustomEvent('raffle-excluded-members-refresh'));
+    }
+
+    /** @returns {Array<{qr_code:string,name:string,email:string,whatsapp_number:string}>} */
+    function hopeVillageReadStoredExcludedMembersFromLocalStorage(eventId) {
         if (!eventId) {
-            return Promise.resolve();
+            return [];
         }
+        const key = hopeVillageRaffleExcludedMembersStorageKey(eventId);
+        try {
+            const raw = localStorage.getItem(key);
+            if (!raw) {
+                return [];
+            }
+            const data = JSON.parse(raw);
+            if (hopeVillageStorageIsExpired(data && data.event_end)) {
+                try {
+                    localStorage.removeItem(key);
+                } catch (e2) {}
+                return [];
+            }
+            const members = Array.isArray(data.members) ? data.members : [];
+            return members
+                .map(function (member) {
+                    return {
+                        qr_code: hopeVillageNormalizeQr(member.qr_code),
+                        name: member.name || '',
+                        email: member.email || member.email_address || '',
+                        whatsapp_number: member.whatsapp_number || '',
+                    };
+                })
+                .filter(function (member) {
+                    return member.qr_code !== '';
+                });
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function hopeVillageWriteStoredExcludedMembersToLocalStorage(eventId, eventEnd, eventQrCode, members) {
+        if (!eventId) {
+            return;
+        }
+        const key = hopeVillageRaffleExcludedMembersStorageKey(eventId);
+        const payload = {
+            event_end: eventEnd || '',
+            event_qr_code: eventQrCode || '',
+            members: (Array.isArray(members) ? members : []).map(function (member) {
+                return {
+                    qr_code: hopeVillageNormalizeQr(member.qr_code),
+                    name: member.name || '',
+                    email_address: member.email || member.email_address || '',
+                    whatsapp_number: member.whatsapp_number || '',
+                };
+            }).filter(function (member) {
+                return member.qr_code !== '';
+            }),
+        };
+        try {
+            if (payload.members.length === 0) {
+                localStorage.removeItem(key);
+            } else {
+                localStorage.setItem(key, JSON.stringify(payload));
+            }
+        } catch (e) {}
+        hopeVillageRaffleExcludedMembersRefresh();
+    }
+
+    function hopeVillageCollectWinnerQrsFromLocalStorage(eventId) {
         const key = hopeVillageRaffleStorageKey(eventId);
         let raw = null;
         try {
             raw = localStorage.getItem(key);
         } catch (e) {
-            return $wire.syncPersistedExcludedFromClient([]);
+            return [];
         }
         if (!raw) {
-            return $wire.syncPersistedExcludedFromClient([]);
+            return [];
         }
         let data;
         try {
             data = JSON.parse(raw);
         } catch (e) {
-            return $wire.syncPersistedExcludedFromClient([]);
+            return [];
         }
-        const eventEnd = data && data.event_end ? new Date(data.event_end) : null;
-        if (eventEnd && !isNaN(eventEnd.getTime()) && Date.now() > eventEnd.getTime()) {
+        if (hopeVillageStorageIsExpired(data && data.event_end)) {
             try {
                 localStorage.removeItem(key);
             } catch (e2) {}
-            return $wire.syncPersistedExcludedFromClient([]);
+            return [];
         }
         const winners = Array.isArray(data.winners) ? data.winners : [];
-        const qrs = winners
+        return winners
             .map(function (w) {
-                return String(w.qr_code || '').toUpperCase().trim();
+                return hopeVillageNormalizeQr(w.qr_code);
             })
             .filter(Boolean);
-        return $wire.syncPersistedExcludedFromClient(qrs);
+    }
+
+    function hopeVillageCollectExcludedQrsFromLocalStorage(eventId) {
+        const winnerQrs = hopeVillageCollectWinnerQrsFromLocalStorage(eventId);
+        const memberQrs = hopeVillageReadStoredExcludedMembersFromLocalStorage(eventId)
+            .map(function (member) {
+                return member.qr_code;
+            });
+        return Array.from(new Set(winnerQrs.concat(memberQrs)));
+    }
+
+    function hopeVillageSyncExcludedFromLocalStorage($wire) {
+        const eventId = $wire.selectedEventId;
+        if (!eventId) {
+            return Promise.resolve();
+        }
+        return $wire.syncPersistedExcludedFromClient(
+            hopeVillageCollectExcludedQrsFromLocalStorage(eventId)
+        );
+    }
+
+    function hopeVillageRaffleExcludeMembers($wire) {
+        return {
+            query: '',
+            results: [],
+            excluded: [],
+            searching: false,
+            async load() {
+                if ($wire.source !== 'event_attendees' || !$wire.selectedEventId) {
+                    this.excluded = [];
+                    return;
+                }
+                this.excluded = hopeVillageReadStoredExcludedMembersFromLocalStorage($wire.selectedEventId);
+            },
+            async refreshDetails() {
+                await this.load();
+                if (this.excluded.length === 0) {
+                    return;
+                }
+                try {
+                    const resolved = await $wire.resolveExcludedMembers(this.excluded.map(function (row) {
+                        return row.qr_code;
+                    }));
+                    if (Array.isArray(resolved) && resolved.length > 0) {
+                        this.excluded = resolved;
+                    }
+                } catch (e) {}
+            },
+            async search() {
+                const term = String(this.query || '').trim();
+                if (term === '') {
+                    this.results = [];
+                    return;
+                }
+                this.searching = true;
+                try {
+                    const rows = await $wire.searchEventAttendeesForExclusion(term);
+                    this.results = Array.isArray(rows) ? rows : [];
+                } catch (e) {
+                    this.results = [];
+                } finally {
+                    this.searching = false;
+                }
+            },
+            isExcluded(qrCode) {
+                const qr = hopeVillageNormalizeQr(qrCode);
+                return this.excluded.some(function (row) {
+                    return hopeVillageNormalizeQr(row.qr_code) === qr;
+                });
+            },
+            async exclude(member) {
+                if (!$wire.selectedEventId || !member) {
+                    return;
+                }
+                const qr = hopeVillageNormalizeQr(member.qr_code);
+                if (!qr || this.isExcluded(qr)) {
+                    return;
+                }
+                const next = this.excluded.concat([{
+                    qr_code: qr,
+                    name: member.name || '',
+                    email: member.email || '',
+                    whatsapp_number: member.whatsapp_number || '',
+                }]);
+                hopeVillageWriteStoredExcludedMembersToLocalStorage(
+                    $wire.selectedEventId,
+                    $wire.selectedEventEndIso || '',
+                    $wire.selectedEventQrCode || '',
+                    next
+                );
+                this.excluded = next;
+                await hopeVillageSyncExcludedFromLocalStorage($wire);
+            },
+            async remove(qrCode) {
+                if (!$wire.selectedEventId) {
+                    return;
+                }
+                const qr = hopeVillageNormalizeQr(qrCode);
+                const next = this.excluded.filter(function (row) {
+                    return hopeVillageNormalizeQr(row.qr_code) !== qr;
+                });
+                hopeVillageWriteStoredExcludedMembersToLocalStorage(
+                    $wire.selectedEventId,
+                    $wire.selectedEventEndIso || '',
+                    $wire.selectedEventQrCode || '',
+                    next
+                );
+                this.excluded = next;
+                await hopeVillageSyncExcludedFromLocalStorage($wire);
+            },
+            openModal() {
+                const modal = document.getElementById('exclude-members-modal');
+                if (modal) {
+                    this.query = '';
+                    this.results = [];
+                    this.refreshDetails();
+                    modal.showModal();
+                }
+            },
+            closeModal() {
+                const modal = document.getElementById('exclude-members-modal');
+                if (modal) {
+                    modal.close();
+                }
+            },
+        };
     }
 
     function hopeVillagePersistWinnerToLocalStorage(payload) {
@@ -693,6 +1044,7 @@
         });
         Livewire.hook('message.processed', function () {
             hopeVillageRaffleStoredWinnersRefresh();
+            hopeVillageRaffleExcludedMembersRefresh();
         });
     });
 
@@ -880,6 +1232,10 @@
                    }
                });
         
+               if ($wire.source === 'event_attendees' && $wire.selectedEventId) {
+                   hopeVillageSyncExcludedFromLocalStorage($wire);
+               }
+
                // Initialize on mount if entries exist
                if ($wire.entries && $wire.entries.length > 0) {
                    const checkRaffleWheel = setInterval(() => {

@@ -59,7 +59,7 @@ class RouletteV2 extends Component
     public array $persistedExcludedQrs = [];
 
     /** Full attendee QR list before persisted exclusions; used when re-applying exclusions. */
-    protected array $rawEventAttendeeEntries = [];
+    public array $rawEventAttendeeEntries = [];
 
     public ?string $selectedEventEndIso = null;
 
@@ -455,6 +455,124 @@ class RouletteV2 extends Component
 
             return;
         }
+    }
+
+    /**
+     * Search attended members of the selected event for the exclude-members modal.
+     *
+     * @return array<int, array{qr_code:string,name:string,email:string,fin:string,whatsapp_number:string}>
+     */
+    public function searchEventAttendeesForExclusion(string $search = ''): array
+    {
+        if ($this->source !== 'event_attendees' || ! $this->selectedEventId) {
+            return [];
+        }
+
+        $search = trim($search);
+
+        $registrations = EventRegistration::query()
+            ->where('event_id', $this->selectedEventId)
+            ->where('status', 'attended')
+            ->whereNotNull('user_id')
+            ->whereHas('user', function ($q) use ($search) {
+                $q->where('user_type', 'member')
+                    ->whereNotNull('qr_code')
+                    ->where('qr_code', '!=', '');
+
+                if ($search !== '') {
+                    $like = '%'.$search.'%';
+                    $q->where(function ($inner) use ($like) {
+                        $inner->where('name', 'like', $like)
+                            ->orWhere('qr_code', 'like', $like)
+                            ->orWhere('email', 'like', $like)
+                            ->orWhere('fin', 'like', $like);
+                    });
+                }
+            })
+            ->with('user:id,name,email,qr_code,fin,whatsapp_number')
+            ->limit(20)
+            ->get();
+
+        return $registrations
+            ->map(fn (EventRegistration $registration) => $this->formatAttendeeForExclusion($registration))
+            ->filter()
+            ->unique('qr_code')
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Resolve stored excluded QR codes to attendee details for the modal and summary.
+     *
+     * @param  array<int, mixed>  $qrCodes
+     * @return array<int, array{qr_code:string,name:string,email:string,fin:string,whatsapp_number:string}>
+     */
+    public function resolveExcludedMembers(array $qrCodes): array
+    {
+        if ($this->source !== 'event_attendees' || ! $this->selectedEventId) {
+            return [];
+        }
+
+        $normalized = collect($qrCodes)
+            ->map(fn ($q) => is_string($q) ? strtoupper(trim($q)) : '')
+            ->filter(fn ($q) => $q !== '')
+            ->unique()
+            ->take(2000)
+            ->values();
+
+        if ($normalized->isEmpty()) {
+            return [];
+        }
+
+        $registrations = EventRegistration::query()
+            ->where('event_id', $this->selectedEventId)
+            ->where('status', 'attended')
+            ->whereNotNull('user_id')
+            ->whereHas('user', function ($q) use ($normalized) {
+                $placeholders = implode(',', array_fill(0, $normalized->count(), '?'));
+                $q->where('user_type', 'member')
+                    ->whereRaw('UPPER(qr_code) IN ('.$placeholders.')', $normalized->all());
+            })
+            ->with('user:id,name,email,qr_code,fin,whatsapp_number')
+            ->get();
+
+        $byQr = $registrations
+            ->map(fn (EventRegistration $registration) => $this->formatAttendeeForExclusion($registration))
+            ->filter()
+            ->keyBy('qr_code');
+
+        return $normalized
+            ->map(function (string $qr) use ($byQr) {
+                return $byQr->get($qr) ?? [
+                    'qr_code' => $qr,
+                    'name' => '',
+                    'email' => '',
+                    'fin' => '',
+                    'whatsapp_number' => '',
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array{qr_code:string,name:string,email:string,fin:string,whatsapp_number:string}|null
+     */
+    private function formatAttendeeForExclusion(EventRegistration $registration): ?array
+    {
+        $qr = $registration->user?->qr_code;
+        if (! is_string($qr) || trim($qr) === '') {
+            return null;
+        }
+
+        return [
+            'qr_code' => strtoupper(trim($qr)),
+            'name' => (string) ($registration->user?->name ?? ''),
+            'email' => (string) ($registration->user?->email ?? ''),
+            'fin' => (string) ($registration->user?->fin ?? ''),
+            'whatsapp_number' => (string) ($registration->user?->whatsapp_number ?? ''),
+        ];
     }
 
     /**
