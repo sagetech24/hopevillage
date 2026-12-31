@@ -20,7 +20,9 @@ Use this guide to open a merchant voucher profile and review its details.
    - Discount type and value
    - Minimum purchase and maximum discount (when set)
    - Valid from / valid until
-   - Merchant details
+   - Claimed, redeemed, and total quantity counts
+   - Members who claimed or redeemed the voucher
+   - Merchant details in the sidebar
 5. Use **Edit Voucher** when you need to change the voucher, or **View Merchant** to open the merchant.
 6. Click **Back to Vouchers** when you are done.
 
