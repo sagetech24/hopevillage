@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Models\ActivityType;
 use App\Models\AdminVoucher;
 use App\Models\Merchant;
 use App\Models\PointLog;
@@ -83,6 +84,9 @@ class DashboardStats extends Component
             ->where('users.user_type', 'member')
             ->whereNull('users.deleted_at')
             ->where('member_activities.activity_time', '>=', now()->subDays($days))
+            ->whereNotIn('member_activities.activity_type_id', ActivityType::query()
+                ->select('id')
+                ->where('name', PointsService::ACTIVITY_ANNUAL_POINTS_RESET))
             ->distinct()
             ->count('member_activities.user_id');
     }

@@ -3,7 +3,10 @@
 namespace App\Livewire\Members;
 
 use App\Actions\Fortify\PasswordValidationRules;
+use App\Models\ActivityType;
+use App\Models\PointLog;
 use App\Models\User;
+use App\Services\PointsService;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -443,14 +446,19 @@ class Index extends Component
     private function applyActiveMembersSort(Builder $query, int $days): void
     {
         $since = now()->subDays($days);
+        $resetTypeId = $this->annualResetActivityTypeId();
 
-        $query->whereHas('memberActivities', function (Builder $activities) use ($since) {
+        $scope = function (Builder $activities) use ($since, $resetTypeId) {
             $activities->where('activity_time', '>=', $since);
-        })
+
+            if ($resetTypeId) {
+                $activities->where('member_activities.activity_type_id', '!=', $resetTypeId);
+            }
+        };
+
+        $query->whereHas('memberActivities', $scope)
             ->withCount([
-                'memberActivities as period_activity_count' => function (Builder $activities) use ($since) {
-                    $activities->where('activity_time', '>=', $since);
-                },
+                'memberActivities as period_activity_count' => $scope,
             ])
             ->orderByDesc('period_activity_count')
             ->orderByDesc('total_points');
@@ -525,9 +533,29 @@ class Index extends Component
         }
     }
 
+    private function annualResetActivityTypeId(): ?int
+    {
+        $id = ActivityType::where('name', PointsService::ACTIVITY_ANNUAL_POINTS_RESET)->value('id');
+
+        return $id ? (int) $id : null;
+    }
+
     public function render()
     {
         $members = $this->buildMembersQuery()->paginate(10);
+
+        $expiredByUser = [];
+        $resetTypeId = $this->resolvedUserTypeFilter() === 'member' ? $this->annualResetActivityTypeId() : null;
+        if ($resetTypeId && $members->isNotEmpty()) {
+            $expiredByUser = PointLog::query()
+                ->where('activity_type_id', $resetTypeId)
+                ->whereIn('user_id', $members->pluck('id')->all())
+                ->groupBy('user_id')
+                ->selectRaw('user_id, SUM(points) as net_points')
+                ->pluck('net_points', 'user_id')
+                ->map(fn ($net) => max(0, -(int) $net))
+                ->all();
+        }
 
         $selectedUser = null;
         if ($this->showPasswordReset && $this->selectedUserId) {
@@ -536,6 +564,7 @@ class Index extends Component
 
         return view('livewire.members.index', [
             'members' => $members,
+            'expiredByUser' => $expiredByUser,
             'selectedUser' => $selectedUser,
         ])->layout('layouts.app');
     }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\PointsExpiryLedger;
 use App\Services\PointsService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -204,14 +205,50 @@ class MarketplaceOrder extends Model
 
     public function isRefundExpiredByAnnualReset(): bool
     {
-        $latestResetAt = PointWalletResetRun::latestCompletedStartedAt();
-        if (! $latestResetAt) {
-            return false;
+        return $this->refundablePoints() < (int) $this->points_total;
+    }
+
+    /**
+     * Points that can be refunded, excluding any that expired in the latest annual reset.
+     */
+    public function refundablePoints(?User $user = null): int
+    {
+        $amount = (int) $this->points_total;
+        if ($amount <= 0) {
+            return 0;
         }
 
-        $spentAt = $this->submitted_at ?? $this->created_at;
+        $ledger = app(PointsExpiryLedger::class);
+        $spendLog = $ledger->marketplaceSpendLog($this);
+        if (! $spendLog) {
+            return $ledger->refundableByTimestamp($this->submitted_at ?? $this->created_at, $amount);
+        }
 
-        return $spentAt !== null && $spentAt->lt($latestResetAt);
+        $wallet = $user ? (int) $user->total_points : (int) User::query()->whereKey($this->user_id)->value('total_points');
+
+        return $ledger->refundableAmount($spendLog, $amount, $wallet);
+    }
+
+    private function refundWithinTransaction(User $user, string $description): ?string
+    {
+        $refund = $this->refundablePoints($user);
+
+        if ($refund > 0) {
+            app(PointsService::class)->creditPointsWithinTransaction(
+                $user,
+                $refund,
+                PointsService::ACTIVITY_MARKETPLACE_REFUND,
+                $description,
+                null,
+                null,
+                null,
+                app(PointsExpiryLedger::class)->marketplaceSpendLog($this)?->id,
+            );
+        }
+
+        return $refund < (int) $this->points_total
+            ? "Prior-year points expired on annual reset; {$refund} pts refunded"
+            : null;
     }
 
     public function cancelByAdmin(User $admin, ?string $notes = null): void
@@ -224,23 +261,10 @@ class MarketplaceOrder extends Model
             }
 
             $user = User::query()->whereKey($order->user_id)->lockForUpdate()->firstOrFail();
-            $expiredByReset = $order->isRefundExpiredByAnnualReset();
-            $refund = $expiredByReset ? 0 : (int) $order->points_total;
-
-            if ($refund > 0) {
-                app(PointsService::class)->creditPointsWithinTransaction(
-                    $user,
-                    $refund,
-                    PointsService::ACTIVITY_MARKETPLACE_REFUND,
-                    'Refund for cancelled marketplace order #'.$order->id,
-                    null,
-                    null,
-                );
-            }
+            $expiryNote = $order->refundWithinTransaction($user, 'Refund for cancelled marketplace order #'.$order->id);
 
             $finalNotes = $notes;
-            if ($expiredByReset) {
-                $expiryNote = 'Prior-year points expired on annual reset; 0 pts refunded';
+            if ($expiryNote) {
                 $finalNotes = trim(($finalNotes ? $finalNotes.' | ' : '').$expiryNote);
             }
 
@@ -267,23 +291,10 @@ class MarketplaceOrder extends Model
             }
 
             $user = User::query()->whereKey($order->user_id)->lockForUpdate()->firstOrFail();
-            $expiredByReset = $order->isRefundExpiredByAnnualReset();
-            $refund = $expiredByReset ? 0 : (int) $order->points_total;
-
-            if ($refund > 0) {
-                app(PointsService::class)->creditPointsWithinTransaction(
-                    $user,
-                    $refund,
-                    PointsService::ACTIVITY_MARKETPLACE_REFUND,
-                    'Refund for voided marketplace order #'.$order->id,
-                    null,
-                    null,
-                );
-            }
+            $expiryNote = $order->refundWithinTransaction($user, 'Refund for voided marketplace order #'.$order->id);
 
             $finalNotes = $notes ?? 'Voided by admin';
-            if ($expiredByReset) {
-                $expiryNote = 'Prior-year points expired on annual reset; 0 pts refunded';
+            if ($expiryNote) {
                 $finalNotes = trim($finalNotes.' | '.$expiryNote);
             }
 

@@ -55,6 +55,7 @@ class EntryScansPerLocation extends Component
                 PointsService::ACTIVITY_VOUCHER_REDEEM,
                 PointsService::ACTIVITY_ADMIN_VOUCHER_REDEEM,
                 PointsService::ACTIVITY_EVENT_JOIN,
+                PointsService::ACTIVITY_ANNUAL_POINTS_RESET,
             ])
             ->orderBy('name')
             ->get(['id', 'name', 'description']);

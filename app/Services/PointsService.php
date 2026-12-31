@@ -9,7 +9,6 @@ use App\Models\Location;
 use App\Models\MemberActivity;
 use App\Models\PointLog;
 use App\Models\PointSystemConfig;
-use App\Models\PointWalletResetRun;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\Voucher;
@@ -431,6 +430,7 @@ class PointsService
         ?int $locationId = null,
         ?int $amenityId = null,
         ?int $memberActivityId = null,
+        ?int $sourcePointLogId = null,
     ): void {
         $pointSystemEnabled = (bool) Setting::get('point_system_enabled', true);
 
@@ -459,6 +459,7 @@ class PointsService
             'activity_type_id' => $activityType->id,
             'location_id' => $locationId,
             'amenity_id' => $amenityId,
+            'source_point_log_id' => $sourcePointLogId,
             'points' => -$points,
             'description' => $description ?? $activityName,
             'awarded_at' => now(),
@@ -478,6 +479,7 @@ class PointsService
         ?int $locationId = null,
         ?int $amenityId = null,
         ?int $memberActivityId = null,
+        ?int $sourcePointLogId = null,
     ): void {
         if ($points <= 0) {
             return;
@@ -505,6 +507,7 @@ class PointsService
             'activity_type_id' => $activityType->id,
             'location_id' => $locationId,
             'amenity_id' => $amenityId,
+            'source_point_log_id' => $sourcePointLogId,
             'points' => $points,
             'description' => $description ?? $activityName,
             'awarded_at' => now(),
@@ -631,10 +634,6 @@ class PointsService
             return 0;
         }
 
-        if ($this->isTimestampBeforeLatestAnnualReset($claimLog->awarded_at ?? $claimLog->created_at)) {
-            return 0;
-        }
-
         $alreadyRefunded = PointLog::query()
             ->where('user_id', $member->id)
             ->where('points', '>', 0)
@@ -646,7 +645,11 @@ class PointsService
             return 0;
         }
 
-        return abs((int) $claimLog->points);
+        return app(PointsExpiryLedger::class)->refundableAmount(
+            $claimLog,
+            abs((int) $claimLog->points),
+            (int) User::query()->whereKey($member->id)->value('total_points'),
+        );
     }
 
     private function findAdminVoucherClaimLog(User $member, AdminVoucher $adminVoucher): ?PointLog
@@ -658,17 +661,6 @@ class PointsService
             ->whereHas('activityType', fn ($q) => $q->where('name', self::ACTIVITY_ADMIN_VOUCHER_CLAIM))
             ->orderByDesc('id')
             ->first();
-    }
-
-    private function isTimestampBeforeLatestAnnualReset(?\Illuminate\Support\Carbon $timestamp): bool
-    {
-        if (! $timestamp) {
-            return false;
-        }
-
-        $latestResetAt = PointWalletResetRun::latestCompletedStartedAt();
-
-        return $latestResetAt !== null && $timestamp->lt($latestResetAt);
     }
 
     /**
@@ -686,7 +678,7 @@ class PointsService
     ): int {
         $claimLog = $this->findAdminVoucherClaimLog($member, $adminVoucher);
         $expiredByAnnualReset = $claimLog !== null
-            && $this->isTimestampBeforeLatestAnnualReset($claimLog->awarded_at ?? $claimLog->created_at);
+            && app(PointsExpiryLedger::class)->refundableAmount($claimLog, abs((int) $claimLog->points), (int) $member->total_points) < abs((int) $claimLog->points);
 
         $refund = $this->resolveAdminVoucherRefundAmount($member, $adminVoucher);
 
@@ -703,7 +695,7 @@ class PointsService
         );
 
         if ($expiredByAnnualReset) {
-            $description .= ' (Prior-year points expired on annual reset; 0 pts refunded)';
+            $description .= " (Prior-year points expired on annual reset; {$refund} pts refunded)";
         }
 
         if ($reason) {
@@ -735,6 +727,7 @@ class PointsService
                 null,
                 null,
                 $memberActivity->id,
+                $claimLog?->id,
             );
 
             return $refund;

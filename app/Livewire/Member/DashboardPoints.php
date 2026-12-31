@@ -79,6 +79,10 @@ class DashboardPoints extends Component
             }
         }
         
-        return view('livewire.member.dashboard-points');
+        return view('livewire.member.dashboard-points', [
+            'expiringPoints' => $user
+                ? app(\App\Services\AnnualPointsResetService::class)->expiringPointsFor($user)
+                : null,
+        ]);
     }
 }

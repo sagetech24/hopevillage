@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('points:annual-reset --scheduled')
-    ->cron('0 0 1-3 1 *')
+    ->dailyAt('00:00')
     ->timezone((string) config('points.annual_reset_timezone', 'Asia/Singapore'))
     ->withoutOverlapping()
     ->onOneServer()

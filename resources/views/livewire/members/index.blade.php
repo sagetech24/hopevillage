@@ -452,11 +452,16 @@
                                             @if($member->user_type === 'member')
                                                 @php
                                                     $received = (int) ($member->lifetime_points ?? 0);
+                                                    // Points expired during annual wallet reset(s).
+                                                    $expired = (int) ($expiredByUser[$member->id] ?? 0);
                                                     // Net spent on marketplace/admin vouchers (refunds already netted out).
-                                                    $redeemed = max(0, $received - (int) ($member->total_points ?? 0));
+                                                    $redeemed = max(0, $received - (int) ($member->total_points ?? 0) - $expired);
                                                 @endphp
                                                 <span class="block text-xs font-normal text-gray-500 mt-0.5" title="Total points ever received. Used for ranking.">Received: {{ number_format($received) }}</span>
                                                 <span class="block text-xs font-normal text-gray-500" title="Points spent on marketplace items and admin vouchers (net of refunds).">Redeemed: {{ number_format($redeemed) }}</span>
+                                                @if($expired > 0)
+                                                    <span class="block text-xs font-normal text-gray-500" title="Points expired during annual wallet reset.">Expired: {{ number_format($expired) }}</span>
+                                                @endif
                                             @endif
                                         </td>
                                         @if($this->activeMembersPeriodDays())

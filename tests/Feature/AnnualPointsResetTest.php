@@ -22,6 +22,7 @@ use App\Services\MemberRankingService;
 use App\Services\PointsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
@@ -29,6 +30,18 @@ use Tests\TestCase;
 class AnnualPointsResetTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow(Carbon::create(2026, 12, 28, 10, 0, 0));
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
 
     public function test_annual_reset_zeroes_only_positive_member_wallets_and_preserves_history_and_ranking(): void
     {
@@ -92,7 +105,7 @@ class AnnualPointsResetTest extends TestCase
         $this->assertSame(2, $ranking->rankFor($bob->fresh()));
 
         // Execute reset for 2027 via Artisan command.
-        $this->artisan('points:annual-reset', ['--year' => 2027])
+        $this->artisan('points:annual-reset', ['--year' => 2027, '--force' => true])
             ->assertExitCode(0);
 
         $alice->refresh();
@@ -599,10 +612,43 @@ class AnnualPointsResetTest extends TestCase
             ->assertSee('2027')
             ->assertSee('12,500')
             ->assertSet('annualResetEnabled', true)
-            ->call('toggleAnnualReset')
+            ->assertDontSee('Disable Auto-Reset')
+            ->call('openAnnualResetPasswordModal')
+            ->assertForbidden();
+
+        $this->assertTrue(app(AnnualPointsResetService::class)->isEnabled());
+
+        $superAdmin = User::factory()->create([
+            'user_type' => 'admin',
+            'email' => 'marnelle24@gmail.com',
+            'password' => 'password',
+        ]);
+        $superAdmin->givePermissionTo('point-system.view');
+        $this->actingAs($superAdmin);
+
+        Log::spy();
+
+        Livewire::test(PointSystemIndex::class)
+            ->assertSee('Disable Auto-Reset')
+            ->call('openAnnualResetPasswordModal')
+            ->assertSet('showResetPasswordModal', true)
+            ->set('resetPassword', 'wrong-password')
+            ->call('confirmResetPassword')
+            ->assertHasErrors('resetPassword')
+            ->assertSet('annualResetEnabled', true)
+            ->set('resetPassword', 'password')
+            ->call('confirmResetPassword')
+            ->assertHasNoErrors()
+            ->assertSet('showResetPasswordModal', false)
             ->assertSet('annualResetEnabled', false);
 
         $this->assertFalse(app(AnnualPointsResetService::class)->isEnabled());
+        Log::shouldHaveReceived('info')->withArgs(function (string $message, array $context) use ($superAdmin) {
+            return $message === 'Annual wallet points reset setting updated.'
+                && $context['enabled'] === false
+                && $context['previous_enabled'] === true
+                && $context['admin_id'] === $superAdmin->id;
+        })->once();
     }
 
     private function earn(User $user, int $points, ?int $locationId = null): void

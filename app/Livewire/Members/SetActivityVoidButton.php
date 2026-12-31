@@ -7,9 +7,9 @@ use App\Models\EventRegistration;
 use App\Models\MarketplaceOrder;
 use App\Models\MemberActivity;
 use App\Models\PointLog;
-use App\Models\PointWalletResetRun;
 use App\Models\User;
 use App\Services\AdminVoucherVoidService;
+use App\Services\PointsExpiryLedger;
 use App\Services\PointsService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -67,6 +67,7 @@ class SetActivityVoidButton extends Component
                 'trx_code' => $randomCode,
                 'points_reversed' => $pointsToDeduct,
                 'points_credited' => 0,
+                'tracks_expired_points' => true,
             ];
 
             // 1. Points reversal for award activities (positive point logs)
@@ -76,6 +77,7 @@ class SetActivityVoidButton extends Component
                     'member_activity_id' => $this->memberActivity->id,
                     'point_system_config_id' => $pointLog->point_system_config_id,
                     'activity_type_id' => $pointLog->activity_type_id,
+                    'source_point_log_id' => $pointLog->id,
                     'location_id' => $pointLog->location_id,
                     'amenity_id' => $pointLog->amenity_id,
                     'points' => -$pointsToDeduct,
@@ -251,6 +253,21 @@ class SetActivityVoidButton extends Component
                     $pointsToRestore = $this->inferReversedPoints();
                 }
 
+                $reversalLog = null;
+                if ($pointsToRestore > 0) {
+                    $reversalLog = PointLog::query()
+                        ->where('member_activity_id', $this->memberActivity->id)
+                        ->where('points', '<', 0)
+                        ->where('description', 'like', 'Points reversed - activity voided%')
+                        ->orderByDesc('id')
+                        ->first();
+
+                    if ($reversalLog) {
+                        $pointsToRestore = app(PointsExpiryLedger::class)
+                            ->refundableAmount($reversalLog, $pointsToRestore, (int) $lockedUser->total_points);
+                    }
+                }
+
                 if ($pointsToRestore > 0) {
                     $originalLog = PointLog::query()
                         ->where('member_activity_id', $this->memberActivity->id)
@@ -263,6 +280,7 @@ class SetActivityVoidButton extends Component
                         'member_activity_id' => $this->memberActivity->id,
                         'point_system_config_id' => $originalLog?->point_system_config_id,
                         'activity_type_id' => $originalLog?->activity_type_id ?? $this->memberActivity->activity_type_id,
+                        'source_point_log_id' => $reversalLog?->id,
                         'location_id' => $originalLog?->location_id ?? $this->memberActivity->location_id,
                         'amenity_id' => $originalLog?->amenity_id ?? $this->memberActivity->amenity_id,
                         'points' => $pointsToRestore,
@@ -371,8 +389,8 @@ class SetActivityVoidButton extends Component
             : null;
 
         if ($order && $order->status === MarketplaceOrder::STATUS_FULFILLED) {
-            $expiredByReset = $order->isRefundExpiredByAnnualReset();
-            $credited = $expiredByReset ? 0 : (int) $order->points_total;
+            $credited = $order->refundablePoints($user->fresh() ?? $user);
+            $expiredByReset = $credited < (int) $order->points_total;
             $order->voidByAdmin(
                 $admin,
                 'Voided via member activity #'.$this->memberActivity->id.' (trx: '.$randomCode.')',
@@ -399,10 +417,11 @@ class SetActivityVoidButton extends Component
             $pointsToCredit = (int) $meta['points_total'];
         }
 
-        $latestResetAt = PointWalletResetRun::latestCompletedStartedAt();
-        $spentAt = $pointLog?->awarded_at ?? $this->memberActivity->activity_time ?? $this->memberActivity->created_at;
-        if ($latestResetAt && $spentAt && $spentAt->lt($latestResetAt)) {
-            $pointsToCredit = 0;
+        $ledger = app(PointsExpiryLedger::class);
+        if ($pointsToCredit > 0) {
+            $pointsToCredit = $pointLog
+                ? $ledger->refundableAmount($pointLog, $pointsToCredit, (int) User::query()->whereKey($user->id)->value('total_points'))
+                : $ledger->refundableByTimestamp($this->memberActivity->activity_time ?? $this->memberActivity->created_at, $pointsToCredit);
         }
 
         if ($pointsToCredit > 0) {
@@ -414,6 +433,8 @@ class SetActivityVoidButton extends Component
                 'Refund for voided marketplace redeem (Member Activity #'.$this->memberActivity->id.') - trx: '.$randomCode,
                 null,
                 null,
+                null,
+                $pointLog?->id,
             );
 
             Log::info('Activity voided: marketplace redeem points credited without order update', [
@@ -448,11 +469,23 @@ class SetActivityVoidButton extends Component
             : null;
 
         $pointsToDeduct = (int) ($voidContext['points_credited'] ?? 0);
-        if ($pointsToDeduct <= 0 && $order) {
-            $pointsToDeduct = (int) $order->points_total;
+        if (empty($voidContext['tracks_expired_points'])) {
+            if ($pointsToDeduct <= 0 && $order) {
+                $pointsToDeduct = (int) $order->points_total;
+            }
+            if ($pointsToDeduct <= 0 && ! empty($meta['points_total'])) {
+                $pointsToDeduct = (int) $meta['points_total'];
+            }
         }
-        if ($pointsToDeduct <= 0 && ! empty($meta['points_total'])) {
-            $pointsToDeduct = (int) $meta['points_total'];
+
+        $refundLog = null;
+        if ($pointsToDeduct > 0) {
+            $ledger = app(PointsExpiryLedger::class);
+            $refundLog = ($order ? $ledger->marketplaceRefundLog($order) : null)
+                ?? $this->latestLogMatching($user, PointsService::ACTIVITY_MARKETPLACE_REFUND, '%(Member Activity #'.$this->memberActivity->id.')%');
+            if ($refundLog) {
+                $pointsToDeduct = $ledger->refundableAmount($refundLog, $pointsToDeduct, (int) $user->total_points);
+            }
         }
 
         if ($pointsToDeduct > 0) {
@@ -464,10 +497,11 @@ class SetActivityVoidButton extends Component
                 $user,
                 $pointsToDeduct,
                 PointsService::ACTIVITY_MARKETPLACE_REDEEM,
-                'Points re-charged - void undone (Member Activity #'.$this->memberActivity->id.') - trx: '.$randomCode,
+                'Points re-charged - void undone (Member Activity #'.$this->memberActivity->id.')'.($order ? ' (order #'.$order->id.')' : '').' - trx: '.$randomCode,
                 null,
                 null,
                 $this->memberActivity->id,
+                $refundLog?->id,
             );
         }
 
@@ -612,6 +646,14 @@ class SetActivityVoidButton extends Component
             $adminVoucher->increment('usage_count');
         }
 
+        $refundLog = null;
+        if ($pointsRefunded > 0) {
+            $refundLog = $this->latestLogMatching($user, PointsService::ACTIVITY_ADMIN_VOUCHER_VOID, '%voucher '.$adminVoucher->voucher_code.' - %');
+            if ($refundLog) {
+                $pointsRefunded = app(PointsExpiryLedger::class)->refundableAmount($refundLog, $pointsRefunded, (int) $user->total_points);
+            }
+        }
+
         if ($pointsRefunded > 0) {
             if ((int) $user->total_points < $pointsRefunded) {
                 throw new \RuntimeException('Cannot undo void: member does not have enough points to reverse the voucher refund.');
@@ -621,10 +663,11 @@ class SetActivityVoidButton extends Component
                 $user,
                 $pointsRefunded,
                 PointsService::ACTIVITY_ADMIN_VOUCHER_CLAIM,
-                'Points re-charged - admin voucher void undone (Member Activity #'.$this->memberActivity->id.') - trx: '.$randomCode,
+                'Points re-charged - admin voucher void undone (Member Activity #'.$this->memberActivity->id.') for voucher '.$adminVoucher->voucher_code.' - '.$adminVoucher->name.' - trx: '.$randomCode,
                 null,
                 null,
                 $this->memberActivity->id,
+                $refundLog?->id,
             );
         }
 
@@ -637,6 +680,17 @@ class SetActivityVoidButton extends Component
             'points_recharged' => $pointsRefunded,
             'trx_code' => $randomCode,
         ]);
+    }
+
+    private function latestLogMatching(User $user, string $activityName, string $pattern): ?PointLog
+    {
+        return PointLog::query()
+            ->where('user_id', $user->id)
+            ->where('points', '>', 0)
+            ->where('description', 'like', $pattern)
+            ->whereHas('activityType', fn ($q) => $q->where('name', $activityName))
+            ->orderByDesc('id')
+            ->first();
     }
 
     private function inferReversedPoints(): int

@@ -17,6 +17,7 @@ class PointLog extends Model
         'member_activity_id',
         'point_system_config_id',
         'activity_type_id',
+        'source_point_log_id',
         'location_id',
         'amenity_id',
         'points',
@@ -67,6 +68,11 @@ class PointLog extends Model
     public function pointSystemConfig(): BelongsTo
     {
         return $this->belongsTo(PointSystemConfig::class);
+    }
+
+    public function sourcePointLog(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'source_point_log_id');
     }
 
     public function activityType(): BelongsTo

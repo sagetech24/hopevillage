@@ -7,6 +7,18 @@
             </svg>
             <p class="text-white text-2xl font-bold">{{ $this->totalPoints }}</p>
         </div>
+        @if($expiringPoints)
+            <span class="mt-1 inline-flex w-fit items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-amber-800"
+                  title="{{ __('Points earned in :year can be used until :date. Purchases use these points first.', ['year' => $expiringPoints['reset_year'] - 1, 'date' => $expiringPoints['last_usable_day']->format('M j, Y')]) }}">
+                <svg xmlns="http://www.w3.org/2000/svg" class="size-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
+                </svg>
+                {{ __(':points pts expire on :date', [
+                    'points' => number_format($expiringPoints['points']),
+                    'date' => $expiringPoints['last_usable_day']->copy()->addDay()->format('M j, Y'),
+                ]) }}
+            </span>
+        @endif
     </div>
     <div wire:poll.5s class="hidden"></div>
 </div>

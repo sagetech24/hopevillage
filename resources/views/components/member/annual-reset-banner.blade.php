@@ -1,16 +1,9 @@
 @php
-    $resetService = app(\App\Services\AnnualPointsResetService::class);
     $member = auth()->user();
-    $nowInTz = now($resetService->timezone());
-    $shouldShowBanner = $member
-        && $member->isMember()
-        && (int) ($member->total_points ?? 0) > 0
-        && $resetService->isEnabled()
-        && $nowInTz->month === 12;
-    $nextReset = $shouldShowBanner ? $resetService->nextScheduledResetAt($nowInTz) : null;
+    $reminder = $member ? app(\App\Services\AnnualPointsResetService::class)->reminderFor($member) : null;
 @endphp
 
-@if($shouldShowBanner && $nextReset)
+@if($reminder)
     <div
         x-data="{ dismissed: false }"
         x-show="!dismissed"
@@ -30,10 +23,20 @@
                         {{ __('Annual Points Reset Reminder') }}
                     </p>
                     <p class="mt-0.5 text-xs text-amber-800 leading-relaxed">
-                        {{ __('Your current spendable wallet balance of :points pts will reset to 0 on :date. Redeem your points before Dec 31 — your ranking and history will remain saved.', [
-                            'points' => number_format((int) $member->total_points),
-                            'date' => $nextReset->format('M j, Y'),
-                        ]) }}
+                        @if($reminder['extended'])
+                            {{ __(':points pts from :year will expire on :date. Use them by :lastDay. Points earned in :nextYear will stay in your wallet.', [
+                                'points' => number_format($reminder['points']),
+                                'year' => $reminder['reset_at']->year - 1,
+                                'nextYear' => $reminder['reset_at']->year,
+                                'date' => $reminder['reset_at']->format('M j, Y'),
+                                'lastDay' => $reminder['reset_at']->copy()->subDay()->format('M j, Y'),
+                            ]) }}
+                        @else
+                            {{ __('Your current spendable wallet balance of :points pts will reset to 0 on :date. Redeem your points before Dec 31 — your ranking and history will remain saved.', [
+                                'points' => number_format($reminder['points']),
+                                'date' => $reminder['reset_at']->format('M j, Y'),
+                            ]) }}
+                        @endif
                     </p>
                     <div class="mt-2.5 flex items-center gap-3">
                         <a href="{{ route('member.vouchers') }}" class="text-xs font-semibold text-orange-600 hover:text-orange-700 underline">

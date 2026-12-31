@@ -79,29 +79,88 @@
                                 </span>
                             </div>
                             <p class="text-xs text-gray-500 mt-1">
-                                {{ __('Automatically resets all members\' spendable wallet points to 0 every January 1 at 00:00') }} ({{ $annualResetTimezone }}).
+                                {{ __('Automatically expires members\' previous-year wallet points every January 1 at 00:00') }} ({{ $annualResetTimezone }}).
                                 {{ __('Member rankings (lifetime points) and all historical records remain preserved.') }}
                             </p>
                             <p class="text-xs text-gray-600 mt-1.5 font-medium">
                                 {{ __('Next scheduled reset:') }}
                                 <span class="text-orange-600 font-semibold">{{ $nextAnnualResetAt->format('M j, Y \a\t g:i A') }} ({{ $annualResetTimezone }})</span>
                             </p>
+                            @if($resetOverdue)
+                                <p class="text-xs text-red-600 mt-1 font-medium">
+                                    {{ __('The :year reset was missed. Run it manually with points:annual-reset.', ['year' => $pendingResetYear]) }}
+                                </p>
+                            @endif
                         </div>
 
-                        @if(auth()->user()?->can('can_enable_disable_point_system') || auth()->user()?->isSuperAdmin())
+                        @if(auth()->user()?->isSuperAdmin())
                             <div class="shrink-0">
                                 <button
                                     type="button"
-                                    wire:click="toggleAnnualReset"
-                                    wire:loading.attr="disabled"
+                                    wire:click="openAnnualResetPasswordModal"
                                     class="px-4 py-2 text-xs font-semibold rounded-full transition cursor-pointer {{ $annualResetEnabled ? 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-300' : 'bg-orange-500 text-white hover:bg-orange-600' }}"
                                 >
-                                    <span wire:loading.remove wire:target="toggleAnnualReset">
-                                        {{ $annualResetEnabled ? __('Disable Auto-Reset') : __('Enable Auto-Reset') }}
-                                    </span>
-                                    <span wire:loading wire:target="toggleAnnualReset">{{ __('Saving...') }}</span>
+                                    {{ $annualResetEnabled ? __('Disable Auto-Reset') : __('Enable Auto-Reset') }}
                                 </button>
                             </div>
+                        @endif
+                    </div>
+
+                    @php
+                        $canManageReset = auth()->user()?->can('can_enable_disable_point_system') || auth()->user()?->isSuperAdmin();
+                    @endphp
+                    <div class="mt-4 pt-4 border-t border-gray-100">
+                        <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
+                            <div class="text-xs text-gray-600">
+                                <p class="font-semibold text-gray-700">{{ __('Reset extension for :year', ['year' => $extendableYear]) }}</p>
+                                @if($resetExtension)
+                                    <p class="mt-1">
+                                        {{ __('Members can keep using their :prev points until :date. Unused :prev points expire on :reset, and points earned in :next are kept.', [
+                                            'prev' => $extendableYear - 1,
+                                            'date' => $resetExtension->extended_until->format('M j, Y'),
+                                            'reset' => $resetExtension->resetAt()->format('M j, Y \a\t g:i A'),
+                                            'next' => $extendableYear,
+                                        ]) }}
+                                    </p>
+                                    <p class="mt-1 text-gray-500">{{ __('Reason:') }} {{ $resetExtension->reason }}</p>
+                                @else
+                                    <p class="mt-1 text-gray-500">{{ __('No extension set.') }}</p>
+                                @endif
+                            </div>
+                            @if($canManageReset && ! $showExtensionForm)
+                                <div class="flex shrink-0 gap-2">
+                                    <button type="button" wire:click="openExtensionForm" class="px-3 py-1.5 text-xs font-semibold rounded-full border border-orange-300 text-orange-600 hover:bg-orange-50 cursor-pointer">
+                                        {{ $resetExtension ? __('Edit extension') : __('Extend reset') }}
+                                    </button>
+                                    @if($resetExtension && now()->lt(\Carbon\Carbon::create($extendableYear, 1, 1, 0, 0, 0, $annualResetTimezone)))
+                                        <button type="button" wire:click="requestRemoveExtension" class="px-3 py-1.5 text-xs font-semibold rounded-full border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer">
+                                            {{ __('Remove') }}
+                                        </button>
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
+
+                        @if($canManageReset && $showExtensionForm)
+                            <form wire:submit="requestSaveExtension" class="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3">
+                                <label class="text-xs text-gray-600">
+                                    {{ __('Last day to use :year points', ['year' => $extendableYear - 1]) }}
+                                    <input type="date" wire:model="extensionDate" min="{{ $extendableYear }}-01-01" max="{{ $extendableYear }}-12-30" class="mt-1 w-full px-3 py-2 text-sm text-gray-800 border border-gray-300 rounded-lg">
+                                    @error('extensionDate') <span class="block mt-1 text-red-600">{{ $message }}</span> @enderror
+                                </label>
+                                <label class="text-xs text-gray-600 md:col-span-2">
+                                    {{ __('Reason') }}
+                                    <input type="text" wire:model="extensionReason" maxlength="500" class="mt-1 w-full px-3 py-2 text-sm text-gray-800 border border-gray-300 rounded-lg">
+                                    @error('extensionReason') <span class="block mt-1 text-red-600">{{ $message }}</span> @enderror
+                                </label>
+                                <p class="text-xs text-gray-500 md:col-span-3">{{ __('The reset runs at 00:00 the day after this date.') }}</p>
+                                <div class="flex gap-2 md:col-span-3">
+                                    <button type="submit" class="px-4 py-1.5 text-xs font-semibold rounded-full bg-orange-500 text-white hover:bg-orange-600 cursor-pointer">{{ __('Save extension') }}</button>
+                                    <button type="button" wire:click="$set('showExtensionForm', false)" class="px-4 py-1.5 text-xs font-semibold rounded-full bg-gray-100 text-gray-700 cursor-pointer">{{ __('Cancel') }}</button>
+                                </div>
+                            </form>
+                        @elseif($errors->has('extensionDate'))
+                            <p class="mt-2 text-xs text-red-600">{{ $errors->first('extensionDate') }}</p>
                         @endif
                     </div>
 
@@ -132,7 +191,7 @@
                                                 };
                                             @endphp
                                             <tr>
-                                                <td class="py-2 pr-4 font-semibold text-gray-800">{{ $run->reset_year }}</td>
+                                                <td class="py-2 pr-4 font-semibold text-gray-800">{{ $run->reset_year }}@if($run->is_extended) <span class="font-normal text-amber-700">({{ __('extended') }})</span>@endif</td>
                                                 <td class="py-2 pr-4">
                                                     <span class="px-2 py-0.5 rounded-full font-semibold capitalize {{ $runBadge }}">
                                                         {{ $run->status }}
@@ -295,6 +354,50 @@
                 </div>
             </div>
         </div>
+
+        @if($showResetPasswordModal)
+            <div class="fixed inset-0 z-[9999] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="reset-password-title">
+                <div class="fixed inset-0 bg-gray-900/50" wire:click="closeResetPasswordModal" aria-hidden="true"></div>
+                <div class="relative w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
+                    <h3 id="reset-password-title" class="text-base font-semibold text-gray-800">
+                        @if($resetPasswordAction === 'save_extension')
+                            {{ __('Save reset extension') }}
+                        @elseif($resetPasswordAction === 'remove_extension')
+                            {{ __('Remove reset extension') }}
+                        @else
+                            {{ $annualResetEnabled ? __('Disable Auto-Reset') : __('Enable Auto-Reset') }}
+                        @endif
+                    </h3>
+                    <p class="mt-2 text-sm text-gray-600">
+                        {{ __('Enter your password to confirm this change.') }}
+                    </p>
+                    <form wire:submit="confirmResetPassword" class="mt-4">
+                        <label for="reset-password" class="block text-sm font-medium text-gray-700">
+                            {{ __('Password') }}
+                        </label>
+                        <input
+                            id="reset-password"
+                            type="password"
+                            wire:model="resetPassword"
+                            autocomplete="current-password"
+                            class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 focus:border-orange-500 focus:ring-1 focus:ring-orange-500"
+                        >
+                        @error('resetPassword')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                        <div class="mt-5 flex justify-end gap-2">
+                            <button type="button" wire:click="closeResetPasswordModal" class="rounded-full bg-gray-100 px-4 py-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                                {{ __('Cancel') }}
+                            </button>
+                            <button type="submit" wire:loading.attr="disabled" class="rounded-full bg-orange-500 px-4 py-2 text-xs font-semibold text-white hover:bg-orange-600 cursor-pointer">
+                                <span wire:loading.remove wire:target="confirmResetPassword">{{ __('Confirm') }}</span>
+                                <span wire:loading wire:target="confirmResetPassword">{{ __('Saving...') }}</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
     @else
         @php abort(403, 'Unauthorized.'); @endphp
     @endcan
